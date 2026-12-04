@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="300" viewBox="0 0 1280 300" role="img" aria-labelledby="title desc">
-  <title id="title">Capastrum - MCP and ACP for .NET 10</title>
+  <title id="title">Capastrum - MCP and ACP for .NET 11</title>
   <desc id="desc">Typed JSON-RPC contracts for AI tools and agents</desc>
   <defs>
     <linearGradient id="background" x1="0" y1="0" x2="1" y2="1">
@@ -28,6 +28,6 @@
   </g>
 
   <text x="252" y="140" font-family="Segoe UI, Arial, sans-serif" font-size="96" font-weight="700" fill="#FFFFFF">Capastrum</text>
-  <text x="258" y="192" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="400" fill="#94A3B8">MCP + ACP for .NET 10</text>
+  <text x="258" y="192" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="400" fill="#94A3B8">MCP + ACP for .NET 11</text>
   <text x="258" y="238" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="600" fill="#5EEAD4">Typed JSON-RPC contracts for AI tools and agents</text>
 </svg>

@@ -24,4 +24,4 @@
 
 ---
 
-Capastrum implements the Model Context Protocol 2026-07-28 and the Agent Client Protocol v1 as independent .NET 10 packages. Each guide describes the public API of one layer and the decisions behind it.
+Capastrum implements the Model Context Protocol 2026-07-28 and the Agent Client Protocol v1 as independent .NET 11 packages. Each guide describes the public API of one layer and the decisions behind it.

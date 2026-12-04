@@ -1,6 +1,6 @@
 <p align="center">
   <a href="docs/README.md">
-    <img src="assets/banner.svg" alt="Capastrum - MCP и ACP для .NET 10" width="860">
+    <img src="assets/banner.svg" alt="Capastrum - MCP и ACP для .NET 11" width="860">
   </a>
 </p>
 
@@ -23,7 +23,7 @@ Capastrum - **"швейцарский нож" для C#-разработчико
 
 **Быстрота по построению.** Source generation в `System.Text.Json`, кадрирование через `System.IO.Pipelines` и продуманные горячие пути не дают протокольному слою мешать приложению.
 
-**8 пакетов - MCP-сервер + клиент - ACP-хост + агент + мост к Claude Code - stdio / WebSocket / HTTP - .NET 10 - MIT**
+**8 пакетов - MCP-сервер + клиент - ACP-хост + агент + мост к Claude Code - stdio / WebSocket / HTTP - .NET 11 - MIT**
 
 ---
 
@@ -212,9 +212,9 @@ MCP реализован как stateless-ядро: `server/discover` согла
 ## Сборка и тестирование
 
 ```sh
-dotnet build Capastrum.sln -c Release
-dotnet test Capastrum.sln -c Release
-dotnet pack Capastrum.sln -c Release -o artifacts/packages
+dotnet build Capastrum.slnx -c Release
+dotnet test Capastrum.slnx -c Release
+dotnet pack Capastrum.slnx -c Release -o artifacts/packages
 pwsh ./eng/verify-packages.ps1
 ```
 
@@ -232,7 +232,7 @@ CI собирает, тестирует, упаковывает и провер�
 
 ## Требования
 
-- .NET SDK 10; репозиторий фиксирует `10.0.401` в `global.json`.
+- .NET SDK 11; репозиторий фиксирует `11.0.100` в `global.json`.
 - У `Capastrum.JsonRpc` нет runtime-зависимостей вне базовой библиотеки классов; каждый остальной пакет ссылается только на пакет уровнем ниже.
 
 ---

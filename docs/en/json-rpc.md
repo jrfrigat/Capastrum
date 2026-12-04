@@ -6,7 +6,7 @@
 
 ## Overview
 
-`Capastrum.JsonRpc` implements the JSON-RPC 2.0 envelope, request correlation, cancellation and transports shared by MCP and ACP. It depends only on the .NET 10 base class library and uses `System.Text.Json` for serialization.
+`Capastrum.JsonRpc` implements the JSON-RPC 2.0 envelope, request correlation, cancellation and transports shared by MCP and ACP. It depends only on the .NET 11 base class library and uses `System.Text.Json` for serialization.
 
 The package does not know either protocol. It moves JSON-RPC messages between two peers and leaves method names, parameter shapes and result types to the layer above.
 

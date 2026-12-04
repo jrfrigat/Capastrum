@@ -122,7 +122,7 @@ The conformance project checks that every declared method is implemented and tha
 
 ## Constraints
 
-- **.NET 10 first.** The repository targets `net10.0` and uses C# 13/14 features available there. Other target frameworks are acceptable only if they do not slow down the .NET 10 build.
+- **.NET 11 first.** The repository targets `net11.0` and uses C# 14/15 features available there. Other target frameworks are acceptable only if they do not slow down the .NET 11 build.
 - **No framework coupling.** Capastrum is a set of libraries, not an application framework. It does not require a specific host, DI container or logging abstraction.
 - **Independent packages.** Each package has its own description, dependencies and NuGet identity; there is no umbrella package.
 - **Warnings are errors.** The build enables nullable analysis, analyzers and documentation generation.

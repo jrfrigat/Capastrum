@@ -17,6 +17,8 @@ public sealed class NewlineJsonTransport : IJsonRpcTransport
     private readonly bool _ownsStreams;
     private readonly int _maxMessageBytes;
     private readonly SemaphoreSlim _writeLock = new(1, 1);
+    private readonly ArrayBufferWriter<byte> _sendBuffer = new(4096);
+    private readonly Utf8JsonWriter _writer;
     private readonly PipeReader _reader;
     private bool _readStarted;
     private bool _disposed;
@@ -38,6 +40,7 @@ public sealed class NewlineJsonTransport : IJsonRpcTransport
         _output = output;
         _ownsStreams = ownsStreams;
         _maxMessageBytes = maxMessageBytes;
+        _writer = new Utf8JsonWriter(_sendBuffer);
         _reader = PipeReader.Create(input);
     }
 
@@ -58,12 +61,17 @@ public sealed class NewlineJsonTransport : IJsonRpcTransport
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(message);
 
-        var payload = JsonSerializer.SerializeToUtf8Bytes(message, JsonRpcJsonContext.Default.JsonRpcMessage);
-
         await _writeLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await _output.WriteAsync(payload, cancellationToken).ConfigureAwait(false);
+            ObjectDisposedException.ThrowIf(_disposed, this);
+
+            _sendBuffer.ResetWrittenCount();
+            _writer.Reset();
+            JsonSerializer.Serialize(_writer, message, JsonRpcJsonContext.Default.JsonRpcMessage);
+            _writer.Flush();
+
+            await _output.WriteAsync(_sendBuffer.WrittenMemory, cancellationToken).ConfigureAwait(false);
             await _output.WriteAsync(NewLine, cancellationToken).ConfigureAwait(false);
             await _output.FlushAsync(cancellationToken).ConfigureAwait(false);
         }
@@ -148,6 +156,16 @@ public sealed class NewlineJsonTransport : IJsonRpcTransport
         _disposed = true;
 
         await _reader.CompleteAsync().ConfigureAwait(false);
+
+        await _writeLock.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            _writer.Dispose();
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
 
         if (_ownsStreams)
         {

@@ -1,6 +1,6 @@
 <p align="center">
   <a href="docs/README.md">
-    <img src="assets/banner.svg" alt="Capastrum - MCP and ACP for .NET 10" width="860">
+    <img src="assets/banner.svg" alt="Capastrum - MCP and ACP for .NET 11" width="860">
   </a>
 </p>
 
@@ -23,7 +23,7 @@ Capastrum is the **Swiss army knife for C# developers who work with AI models an
 
 **Fast by construction.** `System.Text.Json` source generation, `System.IO.Pipelines` framing and allocation-conscious hot paths keep the protocol layer out of the way.
 
-**8 packages - MCP server + client - ACP host + agent + Claude Code bridge - stdio / WebSocket / HTTP - .NET 10 - MIT**
+**8 packages - MCP server + client - ACP host + agent + Claude Code bridge - stdio / WebSocket / HTTP - .NET 11 - MIT**
 
 ---
 
@@ -212,9 +212,9 @@ The full design is in [docs/en/architecture.md](docs/en/architecture.md).
 ## Build and test
 
 ```sh
-dotnet build Capastrum.sln -c Release
-dotnet test Capastrum.sln -c Release
-dotnet pack Capastrum.sln -c Release -o artifacts/packages
+dotnet build Capastrum.slnx -c Release
+dotnet test Capastrum.slnx -c Release
+dotnet pack Capastrum.slnx -c Release -o artifacts/packages
 pwsh ./eng/verify-packages.ps1
 ```
 
@@ -232,7 +232,7 @@ Contributor workflow, branch and commit conventions: [CONTRIBUTING.md](CONTRIBUT
 
 ## Requirements
 
-- .NET SDK 10; the repository pins `10.0.401` in `global.json`.
+- .NET SDK 11; the repository pins `11.0.100` in `global.json`.
 - No runtime dependency outside the base class library for `Capastrum.JsonRpc`; every other package references only the package beneath it.
 
 ---

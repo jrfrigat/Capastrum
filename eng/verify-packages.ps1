@@ -48,9 +48,9 @@ foreach ($package in $packages) {
             }
         }
 
-        $assembly = $archive.Entries | Where-Object { $_.FullName -like 'lib/net10.0/*.dll' } | Select-Object -First 1
+        $assembly = $archive.Entries | Where-Object { $_.FullName -like 'lib/net11.0/*.dll' } | Select-Object -First 1
         if (-not $assembly) {
-            $errors.Add("$($package.Name): no lib/net10.0 assembly found")
+            $errors.Add("$($package.Name): no lib/net11.0 assembly found")
         }
 
         $expectedId = [string]$metadata.id

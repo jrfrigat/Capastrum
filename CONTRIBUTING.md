@@ -4,16 +4,16 @@ Thanks for your interest in improving Capastrum. This guide covers the build, th
 
 ## Prerequisites
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/); the repository pins `10.0.401` in `global.json`.
+- [.NET 11 SDK](https://dotnet.microsoft.com/); the repository pins `11.0.100` in `global.json`.
 - A recent IDE such as Visual Studio 2026, Rider, or VS Code with the C# extension.
 
 ## Build and test
 
 ```sh
-dotnet restore Capastrum.sln
-dotnet build Capastrum.sln -c Release
-dotnet test Capastrum.sln -c Release
-dotnet pack Capastrum.sln -c Release -o artifacts/packages
+dotnet restore Capastrum.slnx
+dotnet build Capastrum.slnx -c Release
+dotnet test Capastrum.slnx -c Release
+dotnet pack Capastrum.slnx -c Release -o artifacts/packages
 pwsh ./eng/verify-packages.ps1
 ```
 

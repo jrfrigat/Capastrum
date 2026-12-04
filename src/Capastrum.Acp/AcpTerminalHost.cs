@@ -16,7 +16,7 @@ public sealed class AcpTerminalHost : IAsyncDisposable, IDisposable
         public required Process Process { get; init; }
         public required StringBuilder Output { get; init; }
         public required TaskCompletionSource<AcpTerminalExitStatus?> Exit { get; init; }
-        public required object Sync { get; init; }
+        public required Lock Sync { get; init; }
         public required int? OutputByteLimit { get; init; }
         public bool Truncated { get; set; }
     }
@@ -65,7 +65,7 @@ public sealed class AcpTerminalHost : IAsyncDisposable, IDisposable
             Output = new StringBuilder(),
             Exit = new TaskCompletionSource<AcpTerminalExitStatus?>(
                 TaskCreationOptions.RunContinuationsAsynchronously),
-            Sync = new object(),
+            Sync = new(),
             OutputByteLimit = request.OutputByteLimit,
         };
 

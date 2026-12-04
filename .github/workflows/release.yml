@@ -35,19 +35,19 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.x
 
       - name: Restore
-        run: dotnet restore Capastrum.sln
+        run: dotnet restore Capastrum.slnx
 
       - name: Build
-        run: dotnet build Capastrum.sln -c Release --no-restore
+        run: dotnet build Capastrum.slnx -c Release --no-restore
 
       - name: Test
-        run: dotnet test Capastrum.sln -c Release --no-build
+        run: dotnet test Capastrum.slnx -c Release --no-build
 
       - name: Pack
-        run: dotnet pack Capastrum.sln -c Release --no-build -o artifacts/packages
+        run: dotnet pack Capastrum.slnx -c Release --no-build -o artifacts/packages
 
       - name: Verify packages
         shell: pwsh

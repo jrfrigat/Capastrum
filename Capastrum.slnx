@@ -1,0 +1,36 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/Capastrum.Benchmarks/Capastrum.Benchmarks.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/AcpAgentSample/AcpAgentSample.csproj" />
+    <Project Path="samples/AcpHostSample/AcpHostSample.csproj" />
+    <Project Path="samples/ClaudeCodeAgentSample/ClaudeCodeAgentSample.csproj" />
+    <Project Path="samples/McpClientSample/McpClientSample.csproj" />
+    <Project Path="samples/McpServerSample/McpServerSample.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Capastrum.Acp.ClaudeCode/Capastrum.Acp.ClaudeCode.csproj" />
+    <Project Path="src/Capastrum.Acp.Protocol/Capastrum.Acp.Protocol.csproj" />
+    <Project Path="src/Capastrum.Acp.Server/Capastrum.Acp.Server.csproj" />
+    <Project Path="src/Capastrum.Acp/Capastrum.Acp.csproj" />
+    <Project Path="src/Capastrum.JsonRpc/Capastrum.JsonRpc.csproj" />
+    <Project Path="src/Capastrum.Mcp.Client/Capastrum.Mcp.Client.csproj" />
+    <Project Path="src/Capastrum.Mcp.Protocol/Capastrum.Mcp.Protocol.csproj" />
+    <Project Path="src/Capastrum.Mcp/Capastrum.Mcp.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Capastrum.Acp.ClaudeCode.Tests/Capastrum.Acp.ClaudeCode.Tests.csproj" />
+    <Project Path="tests/Capastrum.Acp.Server.Tests/Capastrum.Acp.Server.Tests.csproj" />
+    <Project Path="tests/Capastrum.Acp.Tests/Capastrum.Acp.Tests.csproj" />
+    <Project Path="tests/Capastrum.Conformance.Tests/Capastrum.Conformance.Tests.csproj" />
+    <Project Path="tests/Capastrum.JsonRpc.Tests/Capastrum.JsonRpc.Tests.csproj" />
+    <Project Path="tests/Capastrum.Mcp.Client.Tests/Capastrum.Mcp.Client.Tests.csproj" />
+    <Project Path="tests/Capastrum.Mcp.Tests/Capastrum.Mcp.Tests.csproj" />
+  </Folder>
+</Solution>

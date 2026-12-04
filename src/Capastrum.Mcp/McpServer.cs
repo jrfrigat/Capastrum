@@ -19,7 +19,7 @@ public sealed class McpServer
     private readonly List<McpResourceTemplateRegistration> _templates = [];
     private readonly Dictionary<string, McpPromptRegistration> _prompts = new(StringComparer.Ordinal);
     private readonly List<McpServerSession> _sessions = [];
-    private readonly object _sync = new();
+    private readonly Lock _sync = new();
     private readonly McpServerOptions _options;
     private McpCompleteHandler? _completionHandler;
 

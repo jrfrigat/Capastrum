@@ -57,7 +57,7 @@ internal sealed class ClaudeCodeSession : IAsyncDisposable, IDisposable
                 .WaitAsync(cancellationToken)
                 .ConfigureAwait(false);
 
-            if (ReferenceEquals(completed, _process.Completion))
+            if (ReferenceEquals(completed, _process.Completion) && !turn.Task.IsCompleted)
             {
                 throw new InvalidOperationException(
                     "The Claude Code process stopped before the prompt completed.");
