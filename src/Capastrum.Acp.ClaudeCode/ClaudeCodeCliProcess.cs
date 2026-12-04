@@ -290,7 +290,16 @@ internal sealed class ClaudeCodeCliProcess : IAsyncDisposable, IDisposable
                     _ = SendInitializeAsync();
                 }
 
-                await _handler(message, _disposeCts.Token).ConfigureAwait(false);
+                try
+                {
+                    await _handler(message, _disposeCts.Token).ConfigureAwait(false);
+                }
+                catch (IOException exception)
+                {
+                    // The child may close stdin right after reading the last line it needs.
+                    // Its stdout can still contain the result, so keep draining it.
+                    failure ??= exception;
+                }
             }
         }
         catch (OperationCanceledException) when (_disposeCts.IsCancellationRequested)
