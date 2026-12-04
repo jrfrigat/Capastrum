@@ -35,6 +35,22 @@ internal sealed record ClaudeCodeWireContentBlock
     [JsonPropertyName("text")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Text { get; init; }
+
+    [JsonPropertyName("source")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ClaudeCodeWireImageSource? Source { get; init; }
+}
+
+internal sealed record ClaudeCodeWireImageSource
+{
+    [JsonPropertyName("type")]
+    public string Type { get; init; } = "base64";
+
+    [JsonPropertyName("media_type")]
+    public required string MediaType { get; init; }
+
+    [JsonPropertyName("data")]
+    public required string Data { get; init; }
 }
 
 internal sealed record ClaudeCodeWireControlRequest
@@ -75,6 +91,18 @@ internal sealed record ClaudeCodeWireControlResponseBody
     public string? Error { get; init; }
 }
 
+internal sealed record ClaudeCodeSetModePayload
+{
+    [JsonPropertyName("mode")]
+    public required string Mode { get; init; }
+}
+
+internal sealed record ClaudeCodeSetModelPayload
+{
+    [JsonPropertyName("model")]
+    public required string Model { get; init; }
+}
+
 internal sealed record ClaudeCodePermissionResponse
 {
     [JsonPropertyName("behavior")]
@@ -94,8 +122,11 @@ internal sealed record ClaudeCodePermissionResponse
 }
 
 [JsonSerializable(typeof(ClaudeCodeWireUserMessage))]
+[JsonSerializable(typeof(ClaudeCodeWireImageSource))]
 [JsonSerializable(typeof(ClaudeCodeWireControlRequest))]
 [JsonSerializable(typeof(ClaudeCodeWireControlResponse))]
+[JsonSerializable(typeof(ClaudeCodeSetModePayload))]
+[JsonSerializable(typeof(ClaudeCodeSetModelPayload))]
 [JsonSerializable(typeof(ClaudeCodePermissionResponse))]
 internal partial class ClaudeCodeJsonContext : JsonSerializerContext
 {

@@ -78,18 +78,22 @@ internal sealed class ClaudeCodeCliProcess : IAsyncDisposable, IDisposable
     {
         ArgumentNullException.ThrowIfNull(text);
 
+        return SendUserMessageAsync(
+            [new ClaudeCodeWireContentBlock { Type = "text", Text = text }],
+            cancellationToken);
+    }
+
+    public ValueTask SendUserMessageAsync(
+        IReadOnlyList<ClaudeCodeWireContentBlock> content,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+
         var message = new ClaudeCodeWireUserMessage
         {
             Message = new ClaudeCodeWireMessageBody
             {
-                Content =
-                [
-                    new ClaudeCodeWireContentBlock
-                    {
-                        Type = "text",
-                        Text = text,
-                    },
-                ],
+                Content = content,
             },
         };
 
@@ -186,8 +190,16 @@ internal sealed class ClaudeCodeCliProcess : IAsyncDisposable, IDisposable
     {
         try
         {
-            _ = await SendControlRequestAsync("interrupt", cancellationToken: cancellationToken)
-                .ConfigureAwait(false);
+            var request = new ClaudeCodeWireControlRequest
+            {
+                RequestId = Guid.NewGuid().ToString("N"),
+                Request = CreateControlRequestPayload("interrupt", payload: null),
+            };
+
+            await WriteAsync(
+                request,
+                ClaudeCodeJsonContext.Default.ClaudeCodeWireControlRequest,
+                cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
