@@ -220,7 +220,24 @@ var result = await client.CallToolAsync(
 | `HttpMcpClientOptions` | POSTs to an HTTP endpoint and adds `Mcp-Method` / `Mcp-Name` headers |
 | `IJsonRpcTransport` + `McpClientOptions` | Any custom or pre-connected transport, including `WebSocketJsonTransport` |
 
-The client performs `server/discover` during connect and stores `ServerInfo`, `Capabilities` and `SupportedVersions`.
+The client performs `server/discover` during connect and stores `ServerInfo`, `Capabilities` and `SupportedVersions`. A transport that needs a post-handshake stream implements `IStartableJsonRpcTransport`; the client calls `StartAsync` after discovery.
+
+### Streamable HTTP
+
+`HttpMcpClientOptions.Mode = McpHttpTransportMode.Streamable` switches the HTTP connection from a single POST/JSON exchange to the Streamable HTTP transport. It sends `Accept: application/json, text/event-stream`, `MCP-Protocol-Version`, the captured `Mcp-Session-Id`, a bearer token and custom headers, accepts JSON or SSE responses, and keeps reading an SSE response after the matching reply so later notifications are delivered. `EnableStandaloneGet` opens one GET stream after `server/discover` and is off by default. `RequestTimeout` limits response headers only; leave it null for an unbounded stream and set `HttpClient.Timeout` to `Timeout.InfiniteTimeSpan` for long-lived connections.
+
+```csharp
+await using var client = await McpClient.ConnectAsync(new HttpMcpClientOptions
+{
+    Endpoint = new Uri("https://daemon.example/mcp"),
+    Mode = McpHttpTransportMode.Streamable,
+    BearerToken = token,
+    EnableStandaloneGet = false,
+    RequestTimeout = null,
+});
+```
+
+This is the shape a stdio-to-HTTP proxy uses: connect with the streamable transport, then relay JSON-RPC messages between the HTTP peer and the stdio peer. The stateless mode remains the default.
 
 ### Operations
 

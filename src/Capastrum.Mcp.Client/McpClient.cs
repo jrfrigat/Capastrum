@@ -71,6 +71,12 @@ public sealed class McpClient : IAsyncDisposable, IDisposable
         try
         {
             await client.DiscoverAsync(cancellationToken).ConfigureAwait(false);
+
+            if (transport is IStartableJsonRpcTransport startable)
+            {
+                await startable.StartAsync(cancellationToken).ConfigureAwait(false);
+            }
+
             return client;
         }
         catch
@@ -130,42 +136,83 @@ public sealed class McpClient : IAsyncDisposable, IDisposable
 
         var ownsClient = options.HttpClient is null;
         var httpClient = options.HttpClient ?? new HttpClient();
+
+        if (options.Mode == McpHttpTransportMode.Streamable)
+        {
+            var streamable = new StreamableHttpJsonTransport(
+                httpClient,
+                options.Endpoint,
+                new StreamableHttpTransportOptions
+                {
+                    ProtocolVersion = McpProtocol.Version,
+                    BearerToken = options.BearerToken,
+                    Headers = options.Headers,
+                    EnableStandaloneGet = options.EnableStandaloneGet,
+                    Timeout = options.RequestTimeout,
+                },
+                ownsClient)
+            {
+                ConfigureRequest = static (request, message) =>
+                {
+                    if (message is not null)
+                    {
+                        AddProtocolHeaders(request, message);
+                    }
+                },
+            };
+
+            return ConnectAsync(streamable, options, cancellationToken);
+        }
+
         var transport = new HttpJsonTransport(httpClient, options.Endpoint, ownsClient)
         {
             ConfigureRequest = (request, message) =>
             {
-                var method = message switch
-                {
-                    JsonRpcRequest rpcRequest => rpcRequest.Method,
-                    JsonRpcNotification notification => notification.Method,
-                    _ => null,
-                };
-
-                if (method is not null)
-                {
-                    request.Headers.TryAddWithoutValidation(McpProtocol.Headers.Method, method);
-                }
-
-                if (message is JsonRpcRequest rpc
-                    && rpc.Method is McpProtocol.Methods.CallTool or McpProtocol.Methods.GetPrompt
-                    && rpc.Params is { ValueKind: JsonValueKind.Object } parameters
-                    && parameters.TryGetProperty("name", out var name)
-                    && name.ValueKind == JsonValueKind.String)
-                {
-                    request.Headers.TryAddWithoutValidation(McpProtocol.Headers.Name, name.GetString());
-                }
-
-                if (options.Headers is not null)
-                {
-                    foreach (var header in options.Headers)
-                    {
-                        request.Headers.TryAddWithoutValidation(header.Key, header.Value);
-                    }
-                }
+                AddProtocolHeaders(request, message);
+                AddCustomHeaders(request, options.Headers);
             },
         };
 
         return ConnectAsync(transport, options, cancellationToken);
+    }
+
+    private static void AddProtocolHeaders(HttpRequestMessage request, JsonRpcMessage message)
+    {
+        var method = message switch
+        {
+            JsonRpcRequest rpcRequest => rpcRequest.Method,
+            JsonRpcNotification notification => notification.Method,
+            _ => null,
+        };
+
+        if (method is not null)
+        {
+            request.Headers.TryAddWithoutValidation(McpProtocol.Headers.Method, method);
+        }
+
+        if (message is JsonRpcRequest rpc
+            && rpc.Method is McpProtocol.Methods.CallTool or McpProtocol.Methods.GetPrompt
+            && rpc.Params is { ValueKind: JsonValueKind.Object } parameters
+            && parameters.TryGetProperty("name", out var name)
+            && name.ValueKind == JsonValueKind.String)
+        {
+            request.Headers.TryAddWithoutValidation(McpProtocol.Headers.Name, name.GetString());
+        }
+    }
+
+    private static void AddCustomHeaders(
+        HttpRequestMessage request,
+        IReadOnlyDictionary<string, string>? headers)
+    {
+        if (headers is null)
+        {
+            return;
+        }
+
+        foreach (var header in headers)
+        {
+            request.Headers.TryAddWithoutValidation(header.Key, header.Value);
+        }
     }
 
     /// <summary>

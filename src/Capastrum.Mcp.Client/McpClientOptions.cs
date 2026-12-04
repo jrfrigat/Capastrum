@@ -46,6 +46,18 @@ public sealed class StdioMcpClientOptions : McpClientOptions
 }
 
 /// <summary>
+/// The HTTP transport used by an <see cref="McpClient"/>.
+/// </summary>
+public enum McpHttpTransportMode
+{
+    /// <summary>One POST per JSON-RPC message with a JSON response.</summary>
+    Stateless,
+
+    /// <summary>Streamable HTTP with protocol headers, SSE responses and an optional GET stream.</summary>
+    Streamable,
+}
+
+/// <summary>
 /// Configures an MCP client that posts JSON-RPC messages to an HTTP endpoint.
 /// </summary>
 public sealed class HttpMcpClientOptions : McpClientOptions
@@ -58,4 +70,19 @@ public sealed class HttpMcpClientOptions : McpClientOptions
 
     /// <summary>Additional request headers.</summary>
     public IReadOnlyDictionary<string, string>? Headers { get; init; }
+
+    /// <summary>The HTTP transport mode.</summary>
+    public McpHttpTransportMode Mode { get; init; } = McpHttpTransportMode.Stateless;
+
+    /// <summary>A bearer token sent in the <c>Authorization</c> header by the streamable transport.</summary>
+    public string? BearerToken { get; init; }
+
+    /// <summary>Whether the streamable transport opens a standalone GET stream after discovery.</summary>
+    public bool EnableStandaloneGet { get; init; }
+
+    /// <summary>
+    /// The timeout for establishing an HTTP response in the streamable transport, or null for
+    /// no timeout. Long-lived event streams are not limited by it.
+    /// </summary>
+    public TimeSpan? RequestTimeout { get; init; }
 }
