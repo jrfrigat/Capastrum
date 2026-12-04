@@ -39,7 +39,7 @@ public sealed class JsonRpcMessageConverter : JsonConverter<JsonRpcMessage>
             {
                 return new JsonRpcRequest
                 {
-                    Id = idElement.Deserialize<JsonRpcId>(options),
+                    Id = ReadId(idElement),
                     Method = method,
                     Params = parameters,
                 };
@@ -56,7 +56,7 @@ public sealed class JsonRpcMessageConverter : JsonConverter<JsonRpcMessage>
         {
             var id = idElement.ValueKind == JsonValueKind.Null
                 ? (JsonRpcId?)null
-                : idElement.Deserialize<JsonRpcId>(options);
+                : ReadId(idElement);
 
             if (root.TryGetProperty("error", out var errorElement) && errorElement.ValueKind == JsonValueKind.Object)
             {
@@ -93,7 +93,7 @@ public sealed class JsonRpcMessageConverter : JsonConverter<JsonRpcMessage>
         switch (value)
         {
             case JsonRpcRequest request:
-                WriteId(writer, request.Id, options);
+                WriteId(writer, request.Id);
                 writer.WriteString("method", request.Method);
                 if (request.Params is { } parameters)
                 {
@@ -116,7 +116,7 @@ public sealed class JsonRpcMessageConverter : JsonConverter<JsonRpcMessage>
             case JsonRpcResponse response:
                 if (response.Id is { } responseId)
                 {
-                    WriteId(writer, responseId, options);
+                    WriteId(writer, responseId);
                 }
                 else
                 {
@@ -156,10 +156,24 @@ public sealed class JsonRpcMessageConverter : JsonConverter<JsonRpcMessage>
         writer.WriteEndObject();
     }
 
-    private static void WriteId(Utf8JsonWriter writer, JsonRpcId id, JsonSerializerOptions options)
+    private static JsonRpcId ReadId(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.String => new JsonRpcId(element.GetString()!),
+        JsonValueKind.Number when element.TryGetInt64(out var value) => new JsonRpcId(value),
+        _ => throw new JsonException("A JSON-RPC id must be a string or a number."),
+    };
+
+    private static void WriteId(Utf8JsonWriter writer, JsonRpcId id)
     {
         writer.WritePropertyName("id");
-        JsonSerializer.Serialize(writer, id, options);
+        if (id.IsNumber)
+        {
+            writer.WriteNumberValue(id.Number);
+        }
+        else
+        {
+            writer.WriteStringValue(id.Text);
+        }
     }
 
     private static JsonRpcError ReadError(JsonElement element)

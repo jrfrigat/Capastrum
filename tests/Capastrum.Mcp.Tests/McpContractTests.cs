@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Capastrum.JsonRpc;
+using Capastrum.JsonRpc.Serialization;
 using Capastrum.Mcp.Protocol;
 using Capastrum.Mcp.Protocol.Serialization;
 using Xunit;
@@ -227,6 +228,45 @@ public sealed class McpContractTests
         Assert.Equal(new JsonRpcId("token"), parsed!.ProgressToken);
         Assert.Equal(0.5, parsed.Progress);
         Assert.Equal("half", parsed.Message);
+    }
+
+    [Fact]
+    public void UnsupportedVersionDataRoundTrips()
+    {
+        var data = new McpUnsupportedVersionData
+        {
+            Requested = "2025-06-18",
+            Supported = McpProtocol.SupportedVersions,
+        };
+
+        var json = JsonSerializer.Serialize(data, McpJsonContext.Default.McpUnsupportedVersionData);
+
+        Assert.Contains("\"requested\":\"2025-06-18\"", json, StringComparison.Ordinal);
+        Assert.Contains(
+            "\"supported\":[\"2026-07-28\",\"2025-11-25\"]",
+            json,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SubscriptionNotificationSerializesMeta()
+    {
+        var notification = new McpSubscriptionNotificationParams
+        {
+            Meta = new Dictionary<string, JsonElement>
+            {
+                [McpProtocol.MetaKeys.SubscriptionId] = JsonSerializer.SerializeToElement(
+                    new JsonRpcId(7),
+                    JsonRpcJsonContext.Default.JsonRpcId),
+            },
+        };
+
+        var json = JsonSerializer.Serialize(
+            notification,
+            McpJsonContext.Default.McpSubscriptionNotificationParams);
+
+        Assert.Contains("\"_meta\":", json, StringComparison.Ordinal);
+        Assert.Contains("\"io.modelcontextprotocol/subscriptionId\":7", json, StringComparison.Ordinal);
     }
 
     [Fact]

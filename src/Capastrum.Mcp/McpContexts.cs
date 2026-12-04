@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Capastrum.Mcp.Protocol;
+using Capastrum.Mcp.Protocol.Serialization;
 
 namespace Capastrum.Mcp;
 
@@ -60,7 +61,7 @@ public sealed class McpToolCallContext
         string message,
         string? logger = null,
         CancellationToken cancellationToken = default) =>
-        _session.SendLogAsync(level, JsonSerializer.SerializeToElement(message), logger, cancellationToken);
+        _session.SendLogAsync(level, JsonSerializer.SerializeToElement(message, McpJsonContext.Default.String), logger, cancellationToken);
 }
 
 /// <summary>

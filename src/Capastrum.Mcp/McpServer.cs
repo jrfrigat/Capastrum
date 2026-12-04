@@ -15,6 +15,13 @@ public sealed class McpServer
 {
     private static readonly JsonElement DefaultInputSchema =
         JsonElement.Parse("{\"type\":\"object\"}");
+    private static readonly JsonElement ListChangedCapability =
+        JsonElement.Parse("{\"listChanged\":true}");
+    private static readonly JsonElement ResourceCapability =
+        JsonElement.Parse("{\"listChanged\":true,\"subscribe\":false}");
+    private static readonly JsonElement SubscribableResourceCapability =
+        JsonElement.Parse("{\"listChanged\":true,\"subscribe\":true}");
+    private static readonly JsonElement EmptyCapability = JsonElement.Parse("{}");
 
     private readonly Dictionary<string, McpToolRegistration> _tools = new(StringComparer.Ordinal);
     private readonly Dictionary<string, McpResourceRegistration> _resources = new(StringComparer.Ordinal);
@@ -364,13 +371,13 @@ public sealed class McpServer
 
     internal McpServerCapabilities CreateCapabilities() => new()
     {
-        Tools = _tools.Count > 0 ? JsonSerializer.SerializeToElement(new { listChanged = true }) : null,
+        Tools = _tools.Count > 0 ? ListChangedCapability : null,
         Resources = _resources.Count + _templates.Count > 0
-            ? JsonSerializer.SerializeToElement(new { listChanged = true, subscribe = _options.EnableSubscriptions })
+            ? _options.EnableSubscriptions ? SubscribableResourceCapability : ResourceCapability
             : null,
-        Prompts = _prompts.Count > 0 ? JsonSerializer.SerializeToElement(new { listChanged = true }) : null,
-        Completions = _completionHandler is not null ? JsonSerializer.SerializeToElement(new { }) : null,
-        Logging = _options.EnableLogging ? JsonSerializer.SerializeToElement(new { }) : null,
+        Prompts = _prompts.Count > 0 ? ListChangedCapability : null,
+        Completions = _completionHandler is not null ? EmptyCapability : null,
+        Logging = _options.EnableLogging ? EmptyCapability : null,
     };
 
     internal void RemoveSession(McpServerSession session)

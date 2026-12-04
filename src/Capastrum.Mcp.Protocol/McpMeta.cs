@@ -171,6 +171,30 @@ public sealed record McpResultMeta
 }
 
 /// <summary>
+/// Parameters of a subscription list-changed notification.
+/// </summary>
+public sealed record McpSubscriptionNotificationParams
+{
+    /// <summary>The subscription metadata.</summary>
+    [JsonPropertyName("_meta")]
+    public required Dictionary<string, JsonElement> Meta { get; init; }
+}
+
+/// <summary>
+/// Data returned with an unsupported-protocol-version error.
+/// </summary>
+public sealed record McpUnsupportedVersionData
+{
+    /// <summary>The version requested by the client.</summary>
+    [JsonPropertyName("requested")]
+    public required string Requested { get; init; }
+
+    /// <summary>The versions the server supports.</summary>
+    [JsonPropertyName("supported")]
+    public required IReadOnlyList<string> Supported { get; init; }
+}
+
+/// <summary>
 /// Metadata carried by a subscription stream result.
 /// </summary>
 public sealed record McpSubscriptionsListenResultMeta

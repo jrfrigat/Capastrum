@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Capastrum.JsonRpc;
+using Capastrum.JsonRpc.Serialization;
 using Capastrum.Mcp.Protocol;
 using Capastrum.Mcp.Protocol.Serialization;
 
@@ -86,7 +87,11 @@ public sealed class McpServerSession : IAsyncDisposable
             static filter => filter.ToolsListChanged == true,
             McpProtocol.Notifications.ToolsListChanged,
             static subscriptionId => JsonSerializer.SerializeToElement(
-                new { _meta = CreateSubscriptionMeta(subscriptionId) }),
+                new McpSubscriptionNotificationParams
+                {
+                    Meta = CreateSubscriptionMeta(subscriptionId),
+                },
+                McpJsonContext.Default.McpSubscriptionNotificationParams),
             cancellationToken);
 
     /// <summary>Notifies subscriptions that the resource list changed.</summary>
@@ -95,7 +100,11 @@ public sealed class McpServerSession : IAsyncDisposable
             static filter => filter.ResourcesListChanged == true,
             McpProtocol.Notifications.ResourcesListChanged,
             static subscriptionId => JsonSerializer.SerializeToElement(
-                new { _meta = CreateSubscriptionMeta(subscriptionId) }),
+                new McpSubscriptionNotificationParams
+                {
+                    Meta = CreateSubscriptionMeta(subscriptionId),
+                },
+                McpJsonContext.Default.McpSubscriptionNotificationParams),
             cancellationToken);
 
     /// <summary>Notifies subscriptions that the prompt list changed.</summary>
@@ -104,7 +113,11 @@ public sealed class McpServerSession : IAsyncDisposable
             static filter => filter.PromptsListChanged == true,
             McpProtocol.Notifications.PromptsListChanged,
             static subscriptionId => JsonSerializer.SerializeToElement(
-                new { _meta = CreateSubscriptionMeta(subscriptionId) }),
+                new McpSubscriptionNotificationParams
+                {
+                    Meta = CreateSubscriptionMeta(subscriptionId),
+                },
+                McpJsonContext.Default.McpSubscriptionNotificationParams),
             cancellationToken);
 
     /// <summary>Notifies subscriptions that a resource changed.</summary>
@@ -556,11 +569,13 @@ public sealed class McpServerSession : IAsyncDisposable
             return;
         }
 
-        var data = JsonSerializer.SerializeToElement(new
-        {
-            requested = meta.ProtocolVersion,
-            supported = McpProtocol.SupportedVersions,
-        });
+        var data = JsonSerializer.SerializeToElement(
+            new McpUnsupportedVersionData
+            {
+                Requested = meta.ProtocolVersion,
+                Supported = McpProtocol.SupportedVersions,
+            },
+            McpJsonContext.Default.McpUnsupportedVersionData);
 
         throw new JsonRpcException(
             McpErrorCode.UnsupportedProtocolVersion,
@@ -610,7 +625,9 @@ public sealed class McpServerSession : IAsyncDisposable
 
     private static Dictionary<string, JsonElement> CreateSubscriptionMeta(JsonRpcId id) => new()
     {
-        [McpProtocol.MetaKeys.SubscriptionId] = JsonSerializer.SerializeToElement(id),
+        [McpProtocol.MetaKeys.SubscriptionId] = JsonSerializer.SerializeToElement(
+            id,
+            JsonRpcJsonContext.Default.JsonRpcId),
     };
 
     private static bool MatchesTemplate(string template, string uri)

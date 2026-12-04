@@ -13,4 +13,5 @@ namespace Capastrum.JsonRpc.Serialization;
 [JsonSerializable(typeof(JsonRpcResponse))]
 [JsonSerializable(typeof(JsonRpcNotification))]
 [JsonSerializable(typeof(JsonRpcError))]
+[JsonSerializable(typeof(JsonRpcId))]
 public sealed partial class JsonRpcJsonContext : JsonSerializerContext;

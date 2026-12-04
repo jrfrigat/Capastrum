@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Capastrum.Mcp.Protocol;
 using Microsoft.Extensions.DependencyInjection;
@@ -84,7 +85,9 @@ public static class McpServerBuilderExtensions
     /// <typeparam name="TFilter">The filter type.</typeparam>
     /// <param name="builder">The server builder.</param>
     /// <returns>The same builder.</returns>
-    public static IMcpServerBuilder AddToolCallFilter<TFilter>(this IMcpServerBuilder builder)
+    public static IMcpServerBuilder AddToolCallFilter<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TFilter>(
+        this IMcpServerBuilder builder)
         where TFilter : class, IMcpToolCallFilter
     {
         ArgumentNullException.ThrowIfNull(builder);

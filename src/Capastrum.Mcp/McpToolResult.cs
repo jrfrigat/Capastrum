@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Capastrum.Mcp.Protocol;
@@ -21,6 +22,8 @@ public static class McpToolResult
     }
 
     /// <summary>Creates a JSON result.</summary>
+    [RequiresUnreferencedCode("Use the overload that accepts JsonTypeInfo when the value type is trimmed.")]
+    [RequiresDynamicCode("Use the overload that accepts JsonTypeInfo when the application is published with Native AOT.")]
     public static McpCallToolResult Json(object? value)
     {
         var element = JsonSerializer.SerializeToElement(value);

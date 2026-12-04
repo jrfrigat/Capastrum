@@ -102,6 +102,8 @@ public sealed class JsonRpcPeer : IAsyncDisposable
     /// <summary>
     /// Sends a request and deserializes its result.
     /// </summary>
+    [RequiresUnreferencedCode("Use the overload that accepts JsonTypeInfo when the result type is trimmed.")]
+    [RequiresDynamicCode("Use the overload that accepts JsonTypeInfo when the application is published with Native AOT.")]
     public async ValueTask<TResult?> InvokeAsync<TResult>(
         string method,
         JsonElement? parameters = null,
