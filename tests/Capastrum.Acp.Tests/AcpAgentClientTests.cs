@@ -199,6 +199,57 @@ public sealed class AcpAgentClientTests
         return (selectedOption, response, receivedUpdate);
     }
 
+    [Fact]
+    public async Task TerminalCommandsStartInTheSessionDirectory()
+    {
+        var directory = Directory.CreateTempSubdirectory("capastrum-acp-cwd-");
+        try
+        {
+            using var timeout = new CancellationTokenSource(Timeout);
+            var (host, agentPeer) = await CreateHostAsync();
+            await using var hostLifetime = host;
+            await using var agentLifetime = agentPeer;
+
+            await host.NewSessionAsync(directory.FullName, cancellationToken: timeout.Token);
+
+            var create = new AcpCreateTerminalRequest
+            {
+                SessionId = "session-1",
+                Command = OperatingSystem.IsWindows() ? "cd" : "pwd",
+            };
+            var created = (await agentPeer.InvokeAsync(
+                AcpProtocol.Methods.TerminalCreate,
+                JsonSerializer.SerializeToElement(create, AcpJsonContext.Default.AcpCreateTerminalRequest),
+                timeout.Token)).Deserialize(AcpJsonContext.Default.AcpCreateTerminalResponse)!;
+
+            var wait = new AcpWaitForTerminalExitRequest
+            {
+                SessionId = "session-1",
+                TerminalId = created.TerminalId,
+            };
+            _ = await agentPeer.InvokeAsync(
+                AcpProtocol.Methods.TerminalWaitForExit,
+                JsonSerializer.SerializeToElement(wait, AcpJsonContext.Default.AcpWaitForTerminalExitRequest),
+                timeout.Token);
+
+            var outputRequest = new AcpTerminalOutputRequest
+            {
+                SessionId = "session-1",
+                TerminalId = created.TerminalId,
+            };
+            var output = (await agentPeer.InvokeAsync(
+                AcpProtocol.Methods.TerminalOutput,
+                JsonSerializer.SerializeToElement(outputRequest, AcpJsonContext.Default.AcpTerminalOutputRequest),
+                timeout.Token)).Deserialize(AcpJsonContext.Default.AcpTerminalOutputResponse)!;
+
+            Assert.Contains(directory.Name, output.Output, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     private static async Task<(AcpAgentClient Host, JsonRpcPeer AgentPeer)> CreateHostAsync(
         Func<JsonRpcPeer, JsonRpcRequest, CancellationToken, ValueTask<JsonRpcResponse>>? promptHandler = null)
     {

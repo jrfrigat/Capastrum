@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
@@ -21,6 +22,7 @@ public sealed class AcpAgentClient : IAsyncDisposable, IDisposable
     private Func<AcpReadTextFileRequest, CancellationToken, ValueTask<AcpReadTextFileResponse>>? _readTextFile;
     private Func<AcpWriteTextFileRequest, CancellationToken, ValueTask<AcpWriteTextFileResponse>>? _writeTextFile;
     private Func<AcpCreateElicitationRequest, CancellationToken, ValueTask<AcpCreateElicitationResponse>>? _elicitationHandler;
+    private readonly ConcurrentDictionary<string, string> _sessionWorkingDirectories = new(StringComparer.Ordinal);
     private Process? _process;
     private bool _disposed;
 
@@ -201,12 +203,14 @@ public sealed class AcpAgentClient : IAsyncDisposable, IDisposable
             AdditionalDirectories = additionalDirectories,
         };
 
-        return await SendRequestAsync(
+        var response = await SendRequestAsync(
             AcpProtocol.Methods.SessionNew,
             request,
             AcpJsonContext.Default.AcpNewSessionRequest,
             AcpJsonContext.Default.AcpNewSessionResponse,
             cancellationToken).ConfigureAwait(false);
+        RememberSession(response.SessionId, cwd);
+        return response;
     }
 
     /// <summary>Loads a session.</summary>
@@ -227,12 +231,14 @@ public sealed class AcpAgentClient : IAsyncDisposable, IDisposable
             AdditionalDirectories = additionalDirectories,
         };
 
-        return await SendRequestAsync(
+        var response = await SendRequestAsync(
             AcpProtocol.Methods.SessionLoad,
             request,
             AcpJsonContext.Default.AcpLoadSessionRequest,
             AcpJsonContext.Default.AcpLoadSessionResponse,
             cancellationToken).ConfigureAwait(false);
+        RememberSession(sessionId, cwd);
+        return response;
     }
 
     /// <summary>Resumes a session.</summary>
@@ -253,12 +259,14 @@ public sealed class AcpAgentClient : IAsyncDisposable, IDisposable
             McpServers = mcpServers,
         };
 
-        return await SendRequestAsync(
+        var response = await SendRequestAsync(
             AcpProtocol.Methods.SessionResume,
             request,
             AcpJsonContext.Default.AcpResumeSessionRequest,
             AcpJsonContext.Default.AcpResumeSessionResponse,
             cancellationToken).ConfigureAwait(false);
+        RememberSession(sessionId, cwd);
+        return response;
     }
 
     /// <summary>Lists sessions.</summary>
@@ -284,12 +292,14 @@ public sealed class AcpAgentClient : IAsyncDisposable, IDisposable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
 
-        return await SendRequestAsync(
+        var response = await SendRequestAsync(
             AcpProtocol.Methods.SessionClose,
             new AcpCloseSessionRequest { SessionId = sessionId },
             AcpJsonContext.Default.AcpCloseSessionRequest,
             AcpJsonContext.Default.AcpCloseSessionResponse,
             cancellationToken).ConfigureAwait(false);
+        _sessionWorkingDirectories.TryRemove(sessionId, out _);
+        return response;
     }
 
     /// <summary>Deletes a session.</summary>
@@ -299,12 +309,14 @@ public sealed class AcpAgentClient : IAsyncDisposable, IDisposable
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
 
-        return await SendRequestAsync(
+        var response = await SendRequestAsync(
             AcpProtocol.Methods.SessionDelete,
             new AcpDeleteSessionRequest { SessionId = sessionId },
             AcpJsonContext.Default.AcpDeleteSessionRequest,
             AcpJsonContext.Default.AcpDeleteSessionResponse,
             cancellationToken).ConfigureAwait(false);
+        _sessionWorkingDirectories.TryRemove(sessionId, out _);
+        return response;
     }
 
     /// <summary>Sets the session mode.</summary>
@@ -469,12 +481,8 @@ public sealed class AcpAgentClient : IAsyncDisposable, IDisposable
                 .ConfigureAwait(false),
             AcpProtocol.Methods.FsWriteTextFile => await HandleWriteTextFileAsync(request, cancellationToken)
                 .ConfigureAwait(false),
-            AcpProtocol.Methods.TerminalCreate => Success(
-                request.Id,
-                await _terminalHost.CreateAsync(
-                    Deserialize(request, AcpJsonContext.Default.AcpCreateTerminalRequest),
-                    cancellationToken).ConfigureAwait(false),
-                AcpJsonContext.Default.AcpCreateTerminalResponse),
+            AcpProtocol.Methods.TerminalCreate => await HandleCreateTerminalAsync(request, cancellationToken)
+                .ConfigureAwait(false),
             AcpProtocol.Methods.TerminalOutput => Success(
                 request.Id,
                 await _terminalHost.GetOutputAsync(
@@ -505,6 +513,35 @@ public sealed class AcpAgentClient : IAsyncDisposable, IDisposable
                 JsonRpcErrorCode.MethodNotFound,
                 $"Method '{request.Method}' is not handled by the ACP host."),
         };
+    }
+
+    /// <summary>
+    /// Starts a terminal the agent asked for. A session has a working directory of its own, and the
+    /// protocol lets <c>terminal/create</c> leave it out; the request then runs where the session runs.
+    /// </summary>
+    private async ValueTask<JsonRpcResponse> HandleCreateTerminalAsync(
+        JsonRpcRequest request,
+        CancellationToken cancellationToken)
+    {
+        var terminal = Deserialize(request, AcpJsonContext.Default.AcpCreateTerminalRequest);
+        if (string.IsNullOrWhiteSpace(terminal.Cwd) &&
+            _sessionWorkingDirectories.TryGetValue(terminal.SessionId, out var sessionDirectory))
+        {
+            terminal = terminal with { Cwd = sessionDirectory };
+        }
+
+        return Success(
+            request.Id,
+            await _terminalHost.CreateAsync(terminal, cancellationToken).ConfigureAwait(false),
+            AcpJsonContext.Default.AcpCreateTerminalResponse);
+    }
+
+    private void RememberSession(string? sessionId, string cwd)
+    {
+        if (!string.IsNullOrWhiteSpace(sessionId))
+        {
+            _sessionWorkingDirectories[sessionId] = cwd;
+        }
     }
 
     private async ValueTask<JsonRpcResponse> HandlePermissionAsync(
