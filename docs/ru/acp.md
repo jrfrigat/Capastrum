@@ -36,6 +36,47 @@ await using var agent = await AcpAgentClient.StartAsync(options);
 
 `ClaudeCodeLaunch` только собирает `AcpClientOptions`; сам хост остаётся универсальным. `samples/AcpHostSample` принимает `--native <path>` или `--npx`, а `samples/ClaudeCodeAgentSample` - исполняемый нативный мост, который можно опубликовать self-contained.
 
+## Запуск Claude Code без ACP
+
+`ClaudeCodeRunner` запускает процесс Claude Code напрямую - без ACP-соединения и без исполняемого моста. Он проверяет CLI, запускает его в фоне и отдаёт нейтральные обновления:
+
+```csharp
+using Capastrum.Acp.ClaudeCode;
+
+var availability = await ClaudeCodeRunner.ProbeAsync("claude");
+if (!availability.Available)
+{
+    Console.Error.WriteLine(availability.Error);
+    return;
+}
+
+await using var run = await ClaudeCodeRunner.StartAsync(new ClaudeCodeRunRequest
+{
+    Prompt = "Найди устаревшие зависимости.",
+    WorkingDirectory = "/path/to/project",
+    Environment = new Dictionary<string, string> { ["ANTHROPIC_MODEL"] = "..." },
+    McpServers =
+    [
+        new ClaudeCodeMcpServer
+        {
+            Name = "host",
+            Type = "http",
+            Url = "http://127.0.0.1:24560/mcp",
+        },
+    ],
+    OnPermission = (request, cancellationToken) => ValueTask.FromResult(true),
+});
+
+await foreach (var update in run.Updates.ReadAllAsync())
+{
+    // ClaudeCodeTextUpdate, ClaudeCodeThinkingUpdate, обновления tool call/result.
+}
+
+var result = await run.Completion;
+```
+
+`StartAsync` возвращается сразу после старта процесса; промпт и вывод обрабатываются в фоне. `CancelAsync` прерывает ход. ACP-мост остаётся для хостов, говорящих по ACP.
+
 ### Жизненный цикл сессии
 
 ```csharp

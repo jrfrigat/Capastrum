@@ -36,6 +36,47 @@ await using var agent = await AcpAgentClient.StartAsync(options);
 
 `ClaudeCodeLaunch` only builds `AcpClientOptions`; the host stays protocol-generic. `samples/AcpHostSample` accepts `--native <path>` or `--npx`, and `samples/ClaudeCodeAgentSample` is the native bridge executable and can be published self-contained.
 
+## Running Claude Code without ACP
+
+`ClaudeCodeRunner` starts a Claude Code process directly - no ACP connection and no bridge executable. It probes the CLI, launches it in the background and streams neutral updates:
+
+```csharp
+using Capastrum.Acp.ClaudeCode;
+
+var availability = await ClaudeCodeRunner.ProbeAsync("claude");
+if (!availability.Available)
+{
+    Console.Error.WriteLine(availability.Error);
+    return;
+}
+
+await using var run = await ClaudeCodeRunner.StartAsync(new ClaudeCodeRunRequest
+{
+    Prompt = "Find outdated dependencies.",
+    WorkingDirectory = "/path/to/project",
+    Environment = new Dictionary<string, string> { ["ANTHROPIC_MODEL"] = "..." },
+    McpServers =
+    [
+        new ClaudeCodeMcpServer
+        {
+            Name = "host",
+            Type = "http",
+            Url = "http://127.0.0.1:24560/mcp",
+        },
+    ],
+    OnPermission = (request, cancellationToken) => ValueTask.FromResult(true),
+});
+
+await foreach (var update in run.Updates.ReadAllAsync())
+{
+    // ClaudeCodeTextUpdate, ClaudeCodeThinkingUpdate, tool call/result updates.
+}
+
+var result = await run.Completion;
+```
+
+`StartAsync` returns as soon as the process starts; the prompt and the output are handled in the background. `CancelAsync` interrupts the turn. The ACP bridge remains available for hosts that speak ACP.
+
 ### Session lifecycle
 
 ```csharp
