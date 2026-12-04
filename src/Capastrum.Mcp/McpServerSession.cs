@@ -14,9 +14,17 @@ namespace Capastrum.Mcp;
 /// </summary>
 public sealed class McpServerSession : IAsyncDisposable
 {
+    private static readonly JsonElement EmptyObject = JsonElement.Parse("{}");
+    private static readonly McpRequestMeta LegacyMeta = new()
+    {
+        ProtocolVersion = McpProtocol.LegacyVersion,
+        ClientCapabilities = new McpClientCapabilities(),
+    };
+
     private readonly McpServer _server;
     private readonly McpNotificationSender _sender;
     private readonly ConcurrentDictionary<JsonRpcId, McpSubscriptionFilter> _subscriptions = new();
+    private string _protocolVersion = McpProtocol.Version;
     private bool _disposed;
 
     internal McpServerSession(McpServer server, McpNotificationSender sender)
@@ -185,6 +193,10 @@ public sealed class McpServerSession : IAsyncDisposable
         CancellationToken cancellationToken) =>
         request.Method switch
         {
+            McpProtocol.Methods.Initialize => SuccessElement(
+                request.Id,
+                HandleInitialize(request)),
+
             McpProtocol.Methods.Discover => Success(
                 request.Id,
                 await HandleDiscoverAsync(request, cancellationToken).ConfigureAwait(false)),
@@ -230,6 +242,26 @@ public sealed class McpServerSession : IAsyncDisposable
                 $"Method '{request.Method}' is not supported."),
         };
 
+    private JsonElement HandleInitialize(JsonRpcRequest request)
+    {
+        var parameters = Deserialize(request, McpJsonContext.Default.McpInitializeRequestParams);
+        var negotiated = parameters.ProtocolVersion is McpProtocol.Version or McpProtocol.LegacyVersion
+            ? parameters.ProtocolVersion
+            : McpProtocol.LegacyVersion;
+
+        _protocolVersion = negotiated;
+
+        return JsonSerializer.SerializeToElement(
+            new McpInitializeResult
+            {
+                ProtocolVersion = negotiated,
+                Capabilities = _server.CreateCapabilities(),
+                ServerInfo = CreateServerInfo(),
+                Instructions = _server.Options.Instructions,
+            },
+            McpJsonContext.Default.McpInitializeResult);
+    }
+
     private ValueTask<McpDiscoverResult> HandleDiscoverAsync(
         JsonRpcRequest request,
         CancellationToken cancellationToken)
@@ -241,7 +273,7 @@ public sealed class McpServerSession : IAsyncDisposable
         return ValueTask.FromResult(new McpDiscoverResult
         {
             Meta = new McpResultMeta { ServerInfo = CreateServerInfo() },
-            SupportedVersions = new[] { McpProtocol.Version },
+            SupportedVersions = McpProtocol.SupportedVersions,
             Capabilities = _server.CreateCapabilities(),
             Instructions = _server.Options.Instructions,
             TtlMs = 0,
@@ -251,7 +283,7 @@ public sealed class McpServerSession : IAsyncDisposable
 
     private McpListToolsResult HandleListTools(JsonRpcRequest request)
     {
-        var parameters = Deserialize(request, McpJsonContext.Default.McpListToolsRequestParams);
+        var parameters = DeserializeOptional(request, McpJsonContext.Default.McpListToolsRequestParams);
         ValidateMeta(parameters.Meta);
 
         var tools = _server.Tools.Values.Select(static registration => registration.Tool).ToArray();
@@ -283,7 +315,7 @@ public sealed class McpServerSession : IAsyncDisposable
         try
         {
             return await registration.Handler(
-                new McpToolCallContext(this, parameters),
+                new McpToolCallContext(this, parameters, parameters.Meta ?? LegacyMeta),
                 cancellationToken).ConfigureAwait(false);
         }
         catch (JsonRpcException)
@@ -298,7 +330,7 @@ public sealed class McpServerSession : IAsyncDisposable
 
     private McpListResourcesResult HandleListResources(JsonRpcRequest request)
     {
-        var parameters = Deserialize(request, McpJsonContext.Default.McpListResourcesRequestParams);
+        var parameters = DeserializeOptional(request, McpJsonContext.Default.McpListResourcesRequestParams);
         ValidateMeta(parameters.Meta);
 
         var resources = _server.Resources.Values.Select(static registration => registration.Resource).ToArray();
@@ -329,13 +361,13 @@ public sealed class McpServerSession : IAsyncDisposable
         }
 
         return await registration.Handler(
-            new McpReadResourceContext(parameters),
+            new McpReadResourceContext(parameters, parameters.Meta ?? LegacyMeta),
             cancellationToken).ConfigureAwait(false);
     }
 
     private McpListResourceTemplatesResult HandleListResourceTemplates(JsonRpcRequest request)
     {
-        var parameters = Deserialize(request, McpJsonContext.Default.McpListResourceTemplatesRequestParams);
+        var parameters = DeserializeOptional(request, McpJsonContext.Default.McpListResourceTemplatesRequestParams);
         ValidateMeta(parameters.Meta);
 
         var templates = _server.Templates.Select(static registration => registration.Template).ToArray();
@@ -352,7 +384,7 @@ public sealed class McpServerSession : IAsyncDisposable
 
     private McpListPromptsResult HandleListPrompts(JsonRpcRequest request)
     {
-        var parameters = Deserialize(request, McpJsonContext.Default.McpListPromptsRequestParams);
+        var parameters = DeserializeOptional(request, McpJsonContext.Default.McpListPromptsRequestParams);
         ValidateMeta(parameters.Meta);
 
         var prompts = _server.Prompts.Values.Select(static registration => registration.Prompt).ToArray();
@@ -382,7 +414,7 @@ public sealed class McpServerSession : IAsyncDisposable
         }
 
         return await registration.Handler(
-            new McpGetPromptContext(parameters),
+            new McpGetPromptContext(parameters, parameters.Meta ?? LegacyMeta),
             cancellationToken).ConfigureAwait(false);
     }
 
@@ -498,9 +530,28 @@ public sealed class McpServerSession : IAsyncDisposable
                 $"Method '{request.Method}' received empty parameters.");
     }
 
-    private static void ValidateMeta(McpRequestMeta meta)
+    private static T DeserializeOptional<T>(JsonRpcRequest request, JsonTypeInfo<T> typeInfo) =>
+        (request.Params ?? EmptyObject).Deserialize(typeInfo)
+            ?? throw new JsonRpcException(
+                JsonRpcErrorCode.InvalidParams,
+                $"Method '{request.Method}' received empty parameters.");
+
+    private void ValidateMeta(McpRequestMeta? meta)
     {
-        if (string.Equals(meta.ProtocolVersion, McpProtocol.Version, StringComparison.Ordinal))
+        if (meta is null)
+        {
+            if (string.Equals(_protocolVersion, McpProtocol.LegacyVersion, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            throw new JsonRpcException(
+                JsonRpcErrorCode.InvalidParams,
+                "The _meta field is required for MCP 2026-07-28 requests.");
+        }
+
+        if (string.Equals(_protocolVersion, McpProtocol.LegacyVersion, StringComparison.Ordinal)
+            || string.Equals(meta.ProtocolVersion, McpProtocol.Version, StringComparison.Ordinal))
         {
             return;
         }
@@ -508,7 +559,7 @@ public sealed class McpServerSession : IAsyncDisposable
         var data = JsonSerializer.SerializeToElement(new
         {
             requested = meta.ProtocolVersion,
-            supported = new[] { McpProtocol.Version },
+            supported = McpProtocol.SupportedVersions,
         });
 
         throw new JsonRpcException(

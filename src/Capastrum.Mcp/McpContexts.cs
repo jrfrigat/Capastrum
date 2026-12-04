@@ -10,12 +10,15 @@ public sealed class McpToolCallContext
 {
     private readonly McpServerSession _session;
 
-    internal McpToolCallContext(McpServerSession session, McpCallToolRequestParams parameters)
+    internal McpToolCallContext(
+        McpServerSession session,
+        McpCallToolRequestParams parameters,
+        McpRequestMeta meta)
     {
         _session = session;
         Name = parameters.Name;
         Arguments = parameters.Arguments ?? default;
-        Meta = parameters.Meta;
+        Meta = meta;
         InputResponses = parameters.InputResponses;
         RequestState = parameters.RequestState;
     }
@@ -65,10 +68,10 @@ public sealed class McpToolCallContext
 /// </summary>
 public sealed class McpReadResourceContext
 {
-    internal McpReadResourceContext(McpReadResourceRequestParams parameters)
+    internal McpReadResourceContext(McpReadResourceRequestParams parameters, McpRequestMeta meta)
     {
         Uri = parameters.Uri;
-        Meta = parameters.Meta;
+        Meta = meta;
         InputResponses = parameters.InputResponses;
         RequestState = parameters.RequestState;
     }
@@ -91,11 +94,11 @@ public sealed class McpReadResourceContext
 /// </summary>
 public sealed class McpGetPromptContext
 {
-    internal McpGetPromptContext(McpGetPromptRequestParams parameters)
+    internal McpGetPromptContext(McpGetPromptRequestParams parameters, McpRequestMeta meta)
     {
         Name = parameters.Name;
         Arguments = parameters.Arguments;
-        Meta = parameters.Meta;
+        Meta = meta;
         InputResponses = parameters.InputResponses;
         RequestState = parameters.RequestState;
     }

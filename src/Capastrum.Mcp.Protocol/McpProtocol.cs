@@ -11,6 +11,16 @@ public static class McpProtocol
     public const string Version = "2026-07-28";
 
     /// <summary>
+    /// The legacy stateful protocol revision served alongside <see cref="Version"/>.
+    /// </summary>
+    public const string LegacyVersion = "2025-11-25";
+
+    /// <summary>
+    /// The protocol revisions the server supports.
+    /// </summary>
+    public static IReadOnlyList<string> SupportedVersions { get; } = [Version, LegacyVersion];
+
+    /// <summary>
     /// The JSON-RPC version used on the wire.
     /// </summary>
     public const string JsonRpcVersion = "2.0";
@@ -20,6 +30,9 @@ public static class McpProtocol
     /// </summary>
     public static class Methods
     {
+        /// <summary>Initializes a legacy stateful session.</summary>
+        public const string Initialize = "initialize";
+
         /// <summary>Discovers server identity, capabilities and supported versions.</summary>
         public const string Discover = "server/discover";
 
@@ -65,6 +78,9 @@ public static class McpProtocol
     /// </summary>
     public static class Notifications
     {
+        /// <summary>Confirms that a legacy session finished initialization.</summary>
+        public const string Initialized = "notifications/initialized";
+
         /// <summary>Cancels an in-flight request.</summary>
         public const string Cancelled = "notifications/cancelled";
 
@@ -112,6 +128,9 @@ public static class McpProtocol
 
         /// <summary>The tool or prompt name, when the method addresses one.</summary>
         public const string Name = "Mcp-Name";
+
+        /// <summary>The legacy HTTP session identifier.</summary>
+        public const string SessionId = "Mcp-Session-Id";
     }
 
     /// <summary>

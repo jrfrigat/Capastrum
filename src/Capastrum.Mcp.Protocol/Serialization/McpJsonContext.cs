@@ -39,6 +39,8 @@ namespace Capastrum.Mcp.Protocol.Serialization;
 [JsonSerializable(typeof(McpIcon))]
 [JsonSerializable(typeof(McpImageContent))]
 [JsonSerializable(typeof(McpImplementation))]
+[JsonSerializable(typeof(McpInitializeRequestParams))]
+[JsonSerializable(typeof(McpInitializeResult))]
 [JsonSerializable(typeof(McpInputRequest))]
 [JsonSerializable(typeof(McpInputRequiredResult))]
 [JsonSerializable(typeof(McpListPromptsRequestParams))]

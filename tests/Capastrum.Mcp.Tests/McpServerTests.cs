@@ -11,7 +11,7 @@ namespace Capastrum.Mcp.Tests;
 public sealed class McpServerTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
-    private static readonly string[] SupportedVersions = [McpProtocol.Version];
+    private static readonly string[] SupportedVersions = [McpProtocol.Version, McpProtocol.LegacyVersion];
     private static readonly string[] CompletionValues = ["alpha", "beta"];
 
     [Fact]
@@ -36,6 +36,82 @@ public sealed class McpServerTests
         Assert.Equal(SupportedVersions, discover!.SupportedVersions);
         Assert.NotNull(discover.Capabilities.Tools);
         Assert.Equal("test", discover.Meta?.ServerInfo?.Name);
+    }
+
+    [Fact]
+    public async Task LegacyInitializeAndRequestsWithoutMeta()
+    {
+        await using var connection = CreateConnection();
+        connection.Server.RegisterTool(
+            "echo",
+            "Echoes a value",
+            (context, _) => ValueTask.FromResult<McpResult>(
+                McpToolResult.Text(context.Arguments.GetProperty("value").GetString()!)));
+
+        var parameters = new McpInitializeRequestParams
+        {
+            ProtocolVersion = McpProtocol.LegacyVersion,
+            Capabilities = new McpClientCapabilities(),
+            ClientInfo = new McpImplementation { Name = "legacy-client", Version = "1.0.0" },
+        };
+
+        var result = await connection.Client
+            .InvokeAsync(
+                McpProtocol.Methods.Initialize,
+                JsonSerializer.SerializeToElement(parameters, McpJsonContext.Default.McpInitializeRequestParams))
+            .AsTask()
+            .WaitAsync(Timeout);
+
+        var initialized = result.Deserialize(McpJsonContext.Default.McpInitializeResult);
+        Assert.Equal(McpProtocol.LegacyVersion, initialized!.ProtocolVersion);
+        Assert.Equal("test", initialized.ServerInfo.Name);
+        Assert.NotNull(initialized.Capabilities.Tools);
+
+        var listResult = await connection.Client
+            .InvokeAsync(McpProtocol.Methods.ListTools)
+            .AsTask()
+            .WaitAsync(Timeout);
+
+        var tools = listResult.Deserialize(McpJsonContext.Default.McpListToolsResult);
+        Assert.Contains(tools!.Tools, static tool => tool.Name == "echo");
+
+        var callParameters = new McpCallToolRequestParams
+        {
+            Name = "echo",
+            Arguments = JsonSerializer.SerializeToElement(new { value = "legacy" }),
+        };
+
+        var callResult = await connection.Client
+            .InvokeAsync(
+                McpProtocol.Methods.CallTool,
+                JsonSerializer.SerializeToElement(callParameters, McpJsonContext.Default.McpCallToolRequestParams))
+            .AsTask()
+            .WaitAsync(Timeout);
+
+        var call = callResult.Deserialize(McpJsonContext.Default.McpCallToolResult);
+        Assert.Equal("legacy", Assert.IsType<McpTextContent>(call!.Content[0]).Text);
+    }
+
+    [Fact]
+    public async Task InitializeFallsBackToLegacyVersion()
+    {
+        await using var connection = CreateConnection();
+        var parameters = new McpInitializeRequestParams
+        {
+            ProtocolVersion = "2025-06-18",
+            Capabilities = new McpClientCapabilities(),
+            ClientInfo = new McpImplementation { Name = "legacy-client", Version = "1.0.0" },
+        };
+
+        var result = await connection.Client
+            .InvokeAsync(
+                McpProtocol.Methods.Initialize,
+                JsonSerializer.SerializeToElement(parameters, McpJsonContext.Default.McpInitializeRequestParams))
+            .AsTask()
+            .WaitAsync(Timeout);
+
+        var initialized = result.Deserialize(McpJsonContext.Default.McpInitializeResult);
+        Assert.Equal(McpProtocol.LegacyVersion, initialized!.ProtocolVersion);
     }
 
     [Fact]

@@ -61,6 +61,44 @@ public sealed class McpContractTests
     }
 
     [Fact]
+    public void InitializeRoundTripsLegacyShape()
+    {
+        var request = new McpInitializeRequestParams
+        {
+            ProtocolVersion = McpProtocol.LegacyVersion,
+            Capabilities = new McpClientCapabilities(),
+            ClientInfo = new McpImplementation { Name = "legacy-client", Version = "1.0.0" },
+        };
+
+        var requestJson = JsonSerializer.Serialize(request, McpJsonContext.Default.McpInitializeRequestParams);
+        var parsedRequest = JsonSerializer.Deserialize(requestJson, McpJsonContext.Default.McpInitializeRequestParams);
+
+        Assert.Contains("\"protocolVersion\":\"2025-11-25\"", requestJson, StringComparison.Ordinal);
+        Assert.Contains("\"clientInfo\":", requestJson, StringComparison.Ordinal);
+        Assert.Equal(McpProtocol.LegacyVersion, parsedRequest!.ProtocolVersion);
+        Assert.Equal("legacy-client", parsedRequest.ClientInfo.Name);
+
+        var result = new McpInitializeResult
+        {
+            ProtocolVersion = McpProtocol.LegacyVersion,
+            Capabilities = new McpServerCapabilities
+            {
+                Tools = JsonSerializer.SerializeToElement(new { listChanged = true }),
+            },
+            ServerInfo = new McpImplementation { Name = "test", Version = "1.0.0" },
+            Instructions = "test server",
+        };
+
+        var resultJson = JsonSerializer.Serialize(result, McpJsonContext.Default.McpInitializeResult);
+        var parsedResult = JsonSerializer.Deserialize(resultJson, McpJsonContext.Default.McpInitializeResult);
+
+        Assert.Contains("\"serverInfo\":", resultJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("resultType", resultJson, StringComparison.Ordinal);
+        Assert.Equal(McpProtocol.LegacyVersion, parsedResult!.ProtocolVersion);
+        Assert.Equal("test", parsedResult.ServerInfo.Name);
+    }
+
+    [Fact]
     public void ToolResultRoundTripsContentBlocks()
     {
         var result = new McpCallToolResult

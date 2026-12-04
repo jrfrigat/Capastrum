@@ -189,9 +189,9 @@ public sealed record McpSubscriptionsListenResultMeta
 /// </summary>
 public abstract record McpRequestParams
 {
-    /// <summary>Request metadata.</summary>
+    /// <summary>Request metadata; absent in legacy 2025-11-25 requests.</summary>
     [JsonPropertyName("_meta")]
-    public required McpRequestMeta Meta { get; init; }
+    public McpRequestMeta? Meta { get; init; }
 }
 
 /// <summary>
