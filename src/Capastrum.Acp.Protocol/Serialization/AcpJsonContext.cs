@@ -5,9 +5,15 @@ namespace Capastrum.Acp.Protocol.Serialization;
 /// <summary>
 /// Source-generated JSON metadata for ACP contracts.
 /// </summary>
+/// <remarks>
+/// The discriminator of a polymorphic ACP message may follow other properties: the Claude Code
+/// adapter emits <c>_meta</c> first in tool call updates. Property order is not part of the
+/// protocol, so the payload is read out of order rather than rejected.
+/// </remarks>
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
-    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    AllowOutOfOrderMetadataProperties = true)]
 [JsonSerializable(typeof(AcpAgentCapabilities))]
 [JsonSerializable(typeof(AcpAgentMessageChunk))]
 [JsonSerializable(typeof(AcpAgentSessionCapabilities))]
