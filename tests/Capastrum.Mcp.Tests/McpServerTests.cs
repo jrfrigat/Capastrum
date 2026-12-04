@@ -93,6 +93,17 @@ public sealed class McpServerTests
     }
 
     [Fact]
+    public async Task CurrentSessionRequiresMeta()
+    {
+        await using var connection = CreateConnection();
+
+        var exception = await Assert.ThrowsAsync<JsonRpcException>(
+            () => connection.Client.InvokeAsync(McpProtocol.Methods.ListTools).AsTask());
+
+        Assert.Equal(JsonRpcErrorCode.InvalidParams, exception.Code);
+    }
+
+    [Fact]
     public async Task InitializeFallsBackToLegacyVersion()
     {
         await using var connection = CreateConnection();
