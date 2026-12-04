@@ -16,6 +16,17 @@
 
 Ядро протокола не хранит состояние. Каждый запрос несёт версию протокола и возможности клиента в `_meta`, серверы представляются через `server/discover`, а результаты объявляют свой вид полем `resultType`. Сервер можно разместить как процесс stdio, за HTTP-эндпоинтом или поверх любого дуплексного `IJsonRpcTransport`.
 
+### Ревизии протокола
+
+Один экземпляр сервера и один HTTP-эндпоинт обслуживают обе поддерживаемые ревизии:
+
+| Ревизия | Рукопожатие | Запросы | HTTP |
+| :-- | :-- | :-- | :-- |
+| 2026-07-28 | `server/discover` | `_meta` несёт `protocolVersion` и возможности клиента | stateless POST с `Mcp-Method` |
+| 2025-11-25 | `initialize`, затем `notifications/initialized` | без `_meta` | `Mcp-Session-Id` из ответа `initialize`; `DELETE` закрывает сессию |
+
+`McpProtocol.SupportedVersions` перечисляет обе. Клиент 2025-11-25 договаривается в `initialize` и использует тот же реестр инструментов, ресурсов и промптов, что и клиент 2026-07-28, который представляется через `server/discover` и остаётся stateless. Неизвестная запрошенная версия получает в ответе `initialize` 2025-11-25. На stateless-пути отсутствие `Mcp-Method` или `_meta` - ошибка, поэтому запрос 2026-07-28 никогда не переходит молча в legacy-сессию.
+
 ---
 
 ## Сервер
@@ -160,7 +171,7 @@ await app.RunAsync();
 
 `McpRequestContextAccessor.CurrentContext` даёт обработчику инструмента `HttpContext`, route-значения и аутентифицированного `User`. `AddToolCallFilter<TFilter>()` добавляет фильтр вокруг вызова инструмента; фильтр по умолчанию `McpExceptionToolCallFilter` превращает необработанное исключение в MCP-ошибку.
 
-Эндпоинт stateless: POST несёт один JSON-RPC запрос или уведомление (202), остальные методы получают 405, подписки и стриминг недоступны. `samples/McpAotHost` показывает Native AOT-хост с `JsonSerializerIsReflectionEnabledByDefault=false`.
+Путь 2026-07-28 stateless: POST несёт один JSON-RPC запрос или уведомление (202), остальные методы получают 405, подписки и стриминг недоступны. Тот же эндпоинт принимает `initialize` 2025-11-25 без `Mcp-Method`; ответ несёт `Mcp-Session-Id`, и последующие запросы используют этот заголовок, пока `DELETE` не закроет сессию. `samples/McpAotHost` показывает Native AOT-хост с `JsonSerializerIsReflectionEnabledByDefault=false`.
 
 ### Инструменты по атрибутам
 

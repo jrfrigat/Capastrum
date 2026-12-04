@@ -14,8 +14,9 @@ public static class McpEndpointRouteBuilderExtensions
         ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 
     /// <summary>
-    /// Maps a stateless MCP endpoint. Only POST carries a JSON-RPC request; other methods
-    /// receive 405. Subscriptions and streaming are not available in a stateless endpoint.
+    /// Maps an MCP endpoint that serves 2026-07-28 stateless requests and 2025-11-25 sessions.
+    /// Only POST carries a JSON-RPC request; DELETE closes a legacy session; other methods
+    /// receive 405. Subscriptions and streaming are not available.
     /// </summary>
     /// <param name="endpoints">The endpoint route builder.</param>
     /// <param name="pattern">The endpoint pattern.</param>
@@ -55,6 +56,14 @@ public static class McpEndpointRouteBuilderExtensions
             context.RequestAborted).ConfigureAwait(false);
 
         context.Response.StatusCode = response.StatusCode;
+
+        if (response.Headers is { Count: > 0 } responseHeaders)
+        {
+            foreach (var header in responseHeaders)
+            {
+                context.Response.Headers[header.Key] = header.Value;
+            }
+        }
 
         if (response.ContentType is not null)
         {

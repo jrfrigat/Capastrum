@@ -26,6 +26,9 @@ public sealed record McpHttpResponse
     /// <summary>The response content type.</summary>
     public string? ContentType { get; init; }
 
+    /// <summary>The response headers, including the legacy session identifier.</summary>
+    public IReadOnlyDictionary<string, string>? Headers { get; init; }
+
     /// <summary>The response body.</summary>
     public ReadOnlyMemory<byte> Body { get; init; }
 }

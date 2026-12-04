@@ -29,6 +29,7 @@ Capastrum is the **Swiss army knife for C# developers who work with AI models an
 
 ## Features
 
+- **Two MCP revisions on one server** - 2025-11-25 `initialize` and 2026-07-28 `server/discover` share one registry and one endpoint
 - **Full MCP 2026-07-28 coverage** - `server/discover`, tools, resources, resource templates, prompts, completion, subscriptions, sampling, roots and elicitation
 - **Full ACP v1 coverage** - initialize and authentication, sessions, prompts, session updates, permissions, file system, terminals, elicitation and cancellation
 - **Both directions of each protocol** - serve tools with `Capastrum.Mcp`, consume external servers with `Capastrum.Mcp.Client`, orchestrate agents with `Capastrum.Acp`, expose your own agent with `Capastrum.Acp.Server`

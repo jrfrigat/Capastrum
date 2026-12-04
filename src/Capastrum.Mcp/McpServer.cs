@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Capastrum.JsonRpc;
@@ -20,6 +21,7 @@ public sealed class McpServer
     private readonly List<McpResourceTemplateRegistration> _templates = [];
     private readonly Dictionary<string, McpPromptRegistration> _prompts = new(StringComparer.Ordinal);
     private readonly List<McpServerSession> _sessions = [];
+    private readonly ConcurrentDictionary<string, McpServerSession> _httpSessions = new(StringComparer.Ordinal);
     private readonly Lock _sync = new();
     private readonly McpServerOptions _options;
     private McpCompleteHandler? _completionHandler;
@@ -164,13 +166,26 @@ public sealed class McpServer
     }
 
     /// <summary>
-    /// Handles one stateless HTTP request. Subscriptions require a streaming transport.
+    /// Handles one HTTP request. The 2026-07-28 path is stateless; the 2025-11-25 path is
+    /// stateful and is identified by the <c>Mcp-Session-Id</c> header.
     /// </summary>
     public async ValueTask<McpHttpResponse> HandleHttpRequestAsync(
         McpHttpRequest request,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+
+        if (string.Equals(request.Method, "DELETE", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!TryGetHeader(request.Headers, McpProtocol.Headers.SessionId, out var deleteId)
+                || !_httpSessions.TryRemove(deleteId, out var removed))
+            {
+                return new McpHttpResponse { StatusCode = 404 };
+            }
+
+            await removed.DisposeAsync().ConfigureAwait(false);
+            return new McpHttpResponse { StatusCode = 204 };
+        }
 
         if (!string.Equals(request.Method, "POST", StringComparison.OrdinalIgnoreCase))
         {
@@ -197,17 +212,32 @@ public sealed class McpServer
             return CreateErrorResponse(400, JsonRpcErrorCode.InvalidRequest, "A JSON-RPC request is required.");
         }
 
-        if (!TryGetHeader(request.Headers, McpProtocol.Headers.Method, out var methodHeader))
+        var hasSessionId = TryGetHeader(request.Headers, McpProtocol.Headers.SessionId, out var sessionId);
+        McpServerSession? session = null;
+        if (hasSessionId && !_httpSessions.TryGetValue(sessionId!, out session))
+        {
+            return CreateErrorResponse(404, JsonRpcErrorCode.InvalidRequest, "The MCP session is unknown or expired.");
+        }
+
+        if (session is not null && rpcRequest.Method == McpProtocol.Methods.Initialize)
+        {
+            return CreateErrorResponse(400, JsonRpcErrorCode.InvalidRequest, "The MCP session is already initialized.");
+        }
+
+        var isInitialize = rpcRequest.Method == McpProtocol.Methods.Initialize;
+        if (TryGetHeader(request.Headers, McpProtocol.Headers.Method, out var methodHeader))
+        {
+            if (!string.Equals(methodHeader, rpcRequest.Method, StringComparison.Ordinal))
+            {
+                return CreateErrorResponse(400, McpErrorCode.HeaderMismatch, "The Mcp-Method header does not match the request.");
+            }
+        }
+        else if (session is null && !isInitialize)
         {
             return CreateErrorResponse(400, McpErrorCode.HeaderMismatch, "The Mcp-Method header is required.");
         }
 
-        if (!string.Equals(methodHeader, rpcRequest.Method, StringComparison.Ordinal))
-        {
-            return CreateErrorResponse(400, McpErrorCode.HeaderMismatch, "The Mcp-Method header does not match the request.");
-        }
-
-        if (rpcRequest.Method is McpProtocol.Methods.CallTool or McpProtocol.Methods.GetPrompt)
+        if (session is null && rpcRequest.Method is McpProtocol.Methods.CallTool or McpProtocol.Methods.GetPrompt)
         {
             if (!TryGetHeader(request.Headers, McpProtocol.Headers.Name, out var nameHeader))
             {
@@ -221,20 +251,61 @@ public sealed class McpServer
             }
         }
 
-        await using var session = CreateSession((_, _) => ValueTask.CompletedTask);
-        var response = await session.HandleRequestAsync(rpcRequest, cancellationToken).ConfigureAwait(false);
-        var body = JsonSerializer.SerializeToUtf8Bytes<JsonRpcMessage>(response, JsonRpcJsonContext.Default.JsonRpcMessage);
+        var ownsSession = session is null;
+        session ??= CreateSession((_, _) => ValueTask.CompletedTask);
 
-        return new McpHttpResponse
+        try
         {
-            StatusCode = response.Error?.Code is McpErrorCode.HeaderMismatch
-                or McpErrorCode.MissingRequiredClientCapability
-                or McpErrorCode.UnsupportedProtocolVersion
-                ? 400
-                : 200,
-            ContentType = "application/json",
-            Body = body,
-        };
+            var response = await session.HandleRequestAsync(rpcRequest, cancellationToken).ConfigureAwait(false);
+            var body = JsonSerializer.SerializeToUtf8Bytes<JsonRpcMessage>(
+                response,
+                JsonRpcJsonContext.Default.JsonRpcMessage);
+
+            var httpResponse = new McpHttpResponse
+            {
+                StatusCode = response.Error?.Code is McpErrorCode.HeaderMismatch
+                    or McpErrorCode.MissingRequiredClientCapability
+                    or McpErrorCode.UnsupportedProtocolVersion
+                    ? 400
+                    : 200,
+                ContentType = "application/json",
+                Body = body,
+            };
+
+            if (isInitialize && ownsSession && response.Error is null)
+            {
+                var newId = Guid.NewGuid().ToString("N");
+                _httpSessions[newId] = session;
+                ownsSession = false;
+                return httpResponse with
+                {
+                    Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        [McpProtocol.Headers.SessionId] = newId,
+                    },
+                };
+            }
+
+            if (!ownsSession)
+            {
+                return httpResponse with
+                {
+                    Headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                    {
+                        [McpProtocol.Headers.SessionId] = sessionId!,
+                    },
+                };
+            }
+
+            return httpResponse;
+        }
+        finally
+        {
+            if (ownsSession)
+            {
+                await session.DisposeAsync().ConfigureAwait(false);
+            }
+        }
     }
 
     /// <summary>Notifies every subscription that the tool list changed.</summary>

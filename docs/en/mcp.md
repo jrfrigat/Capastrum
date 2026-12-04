@@ -16,6 +16,17 @@
 
 The protocol is stateless at its core. Every request carries its protocol version and client capabilities in `_meta`, servers advertise themselves through `server/discover`, and results declare their kind with `resultType`. Servers can be hosted as a stdio process, behind an HTTP endpoint, or over any duplex `IJsonRpcTransport`.
 
+### Protocol revisions
+
+One server instance and one HTTP endpoint serve both supported revisions:
+
+| Revision | Handshake | Requests | HTTP |
+| :-- | :-- | :-- | :-- |
+| 2026-07-28 | `server/discover` | `_meta` carries `protocolVersion` and client capabilities | stateless POST with `Mcp-Method` |
+| 2025-11-25 | `initialize`, then `notifications/initialized` | no `_meta` | `Mcp-Session-Id` returned by `initialize`; `DELETE` closes the session |
+
+`McpProtocol.SupportedVersions` lists both. A 2025-11-25 client negotiates in `initialize` and shares the same tool, resource and prompt registry with a 2026-07-28 client, which discovers the server and remains stateless. An unknown requested version receives 2025-11-25 in the initialize response. On the stateless path a missing `Mcp-Method` or `_meta` is an error, so a 2026-07-28 request never silently downgrades into a legacy session.
+
 ---
 
 ## Server
@@ -160,7 +171,7 @@ await app.RunAsync();
 
 `McpRequestContextAccessor.CurrentContext` exposes the `HttpContext`, route values and the authenticated `User` to a tool handler. `AddToolCallFilter<TFilter>()` adds a filter around tool calls; the default `McpExceptionToolCallFilter` turns an unhandled exception into an MCP error result.
 
-The endpoint is stateless: POST carries one JSON-RPC request or notification (202), other methods receive 405, and subscriptions or streaming are not available. `samples/McpAotHost` shows a Native AOT host with `JsonSerializerIsReflectionEnabledByDefault=false`.
+The 2026-07-28 path is stateless: POST carries one JSON-RPC request or notification (202), other methods receive 405, and subscriptions or streaming are not available. The same endpoint also accepts a 2025-11-25 `initialize` POST without `Mcp-Method`; the response carries `Mcp-Session-Id` and later requests use that header until `DELETE` closes the session. `samples/McpAotHost` shows a Native AOT host with `JsonSerializerIsReflectionEnabledByDefault=false`.
 
 ### Attribute-based tools
 
