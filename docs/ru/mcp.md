@@ -10,6 +10,8 @@
 | :-- | :-- |
 | `Capastrum.Mcp.Protocol` | Контракты и source-generated сериализатор MCP 2026-07-28 |
 | `Capastrum.Mcp` | Сервер: инструменты, ресурсы, промпты, completion, подписки, HTTP |
+| `Capastrum.Mcp.AspNetCore` | ASP.NET Core-хост: DI, эндпоинт, контекст запроса, фильтры |
+| `Capastrum.Mcp.Tooling` | Инструменты по атрибутам и source generator |
 | `Capastrum.Mcp.Client` | Клиент: stdio, WebSocket, HTTP, разрешение MRTR |
 
 Ядро протокола не хранит состояние. Каждый запрос несёт версию протокола и возможности клиента в `_meta`, серверы представляются через `server/discover`, а результаты объявляют свой вид полем `resultType`. Сервер можно разместить как процесс stdio, за HTTP-эндпоинтом или поверх любого дуплексного `IJsonRpcTransport`.
@@ -159,6 +161,29 @@ await app.RunAsync();
 `McpRequestContextAccessor.CurrentContext` даёт обработчику инструмента `HttpContext`, route-значения и аутентифицированного `User`. `AddToolCallFilter<TFilter>()` добавляет фильтр вокруг вызова инструмента; фильтр по умолчанию `McpExceptionToolCallFilter` превращает необработанное исключение в MCP-ошибку.
 
 Эндпоинт stateless: POST несёт один JSON-RPC запрос или уведомление (202), остальные методы получают 405, подписки и стриминг недоступны. `samples/McpAotHost` показывает Native AOT-хост с `JsonSerializerIsReflectionEnabledByDefault=false`.
+
+### Инструменты по атрибутам
+
+`Capastrum.Mcp.Tooling` регистрирует инструменты по аннотированным методам во время сборки. Пакет содержит incremental source generator, поэтому обработчики и JSON-схемы попадают в приложение без рефлексии:
+
+```csharp
+using Capastrum.Mcp.Tooling;
+
+[McpServerToolType]
+public sealed class EchoTools(EchoService service)
+{
+    [McpServerTool(Name = "echo", Description = "Echoes a value.")]
+    public string Echo(string value) => service.Echo(value);
+}
+
+builder.Services
+    .AddCapastrumMcpServer(new McpServerOptions { Name = "MyServer", Version = "1.0.0" })
+    .AddGeneratedMcpTools();
+```
+
+Параметры могут быть `string`, `bool`, `int`, `long`, `double`, `decimal`, `Guid`, `DateTime`, `JsonElement`, перечислением или nullable-формой этих типов. `CancellationToken` и `McpRequestContext` внедряются и не попадают в схему. Методы могут возвращать `void`, `McpResult`, `string`, `JsonElement` или скалярный тип напрямую либо через `Task`/`ValueTask`; неподдерживаемые типы останавливают сборку диагностикой `CAPMCP`.
+
+Экземпляры классов инструментов регистрируются как scoped-сервисы, поэтому работает внедрение через конструктор. Аргументы проверяются по сгенерированной схеме: отсутствие обязательного аргумента или неизвестное значение перечисления возвращает MCP-ошибку. `Name` по умолчанию равно имени метода, `Title` - имени метода, а `Description` задаётся атрибутом или через `System.ComponentModel.DescriptionAttribute`. Генератор создаёт `AddGeneratedMcpTools()` в пространстве имён `Capastrum.Mcp.Tooling`.
 
 ---
 

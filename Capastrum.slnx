@@ -24,6 +24,8 @@
     <Project Path="src/Capastrum.Mcp.AspNetCore/Capastrum.Mcp.AspNetCore.csproj" />
     <Project Path="src/Capastrum.Mcp.Client/Capastrum.Mcp.Client.csproj" />
     <Project Path="src/Capastrum.Mcp.Protocol/Capastrum.Mcp.Protocol.csproj" />
+    <Project Path="src/Capastrum.Mcp.Tooling/Capastrum.Mcp.Tooling.csproj" />
+    <Project Path="src/Capastrum.Mcp.Tooling/Generator/Capastrum.Mcp.Tooling.Generator.csproj" />
     <Project Path="src/Capastrum.Mcp/Capastrum.Mcp.csproj" />
   </Folder>
   <Folder Name="/tests/">
@@ -35,5 +37,6 @@
     <Project Path="tests/Capastrum.Mcp.AspNetCore.Tests/Capastrum.Mcp.AspNetCore.Tests.csproj" />
     <Project Path="tests/Capastrum.Mcp.Client.Tests/Capastrum.Mcp.Client.Tests.csproj" />
     <Project Path="tests/Capastrum.Mcp.Tests/Capastrum.Mcp.Tests.csproj" />
+    <Project Path="tests/Capastrum.Mcp.Tooling.Tests/Capastrum.Mcp.Tooling.Tests.csproj" />
   </Folder>
 </Solution>

@@ -15,7 +15,7 @@
 [![ACP](https://img.shields.io/badge/ACP-v1-8B5CF6)](https://agentclientprotocol.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Capastrum - **"швейцарский нож" для C#-разработчиков, которые работают с ИИ-моделями и агентами**. Девять независимых NuGet-пакетов реализуют **Model Context Protocol 2026-07-28** и **Agent Client Protocol v1** как строго типизированные контракты JSON-RPC 2.0, а сверху - нативный мост к Claude Code. Соберите MCP-сервер, подключитесь к чужому серверу, запускайте и контролируйте ACP-агента или предоставьте своё приложение как агента - без фреймворка, среды выполнения агентов и движка логирования.
+Capastrum - **"швейцарский нож" для C#-разработчиков, которые работают с ИИ-моделями и агентами**. Десять независимых NuGet-пакетов реализуют **Model Context Protocol 2026-07-28** и **Agent Client Protocol v1** как строго типизированные контракты JSON-RPC 2.0, а сверху - нативный мост к Claude Code. Соберите MCP-сервер, подключитесь к чужому серверу, запускайте и контролируйте ACP-агента или предоставьте своё приложение как агента - без фреймворка, среды выполнения агентов и движка логирования.
 
 **Инструмент, а не фреймворк.** Каждый пакет делает одну задачу и не вмешивается в архитектуру приложения. Ваши DI, конфигурация, логирование и жизненный цикл остаются вашими; Capastrum даёт только протокольный слой.
 
@@ -23,7 +23,7 @@ Capastrum - **"швейцарский нож" для C#-разработчико
 
 **Быстрота по построению.** Source generation в `System.Text.Json`, кадрирование через `System.IO.Pipelines` и продуманные горячие пути не дают протокольному слою мешать приложению.
 
-**9 пакетов - MCP-сервер + клиент + ASP.NET Core-хост - ACP-хост + агент + мост к Claude Code - stdio / WebSocket / HTTP - .NET 11 - MIT**
+**10 пакетов - MCP-сервер + клиент + ASP.NET Core-хост + инструменты, генерируемые при сборке - ACP-хост + агент + мост к Claude Code - stdio / WebSocket / HTTP - .NET 11 - MIT**
 
 ---
 
@@ -34,6 +34,7 @@ Capastrum - **"швейцарский нож" для C#-разработчико
 - **Обе стороны каждого протокола** - отдавайте инструменты через `Capastrum.Mcp`, подключайтесь к внешним серверам через `Capastrum.Mcp.Client`, оркестрируйте агентов через `Capastrum.Acp`, предоставляйте собственного агента через `Capastrum.Acp.Server`
 - **Нативный мост к Claude Code** - `Capastrum.Acp.ClaudeCode` запускает локальный `claude` и предоставляет его по ACP; работает как нативный .NET-исполняемый файл или через `npx`-адаптер
 - **ASP.NET Core-хостинг** - `Capastrum.Mcp.AspNetCore` монтирует MCP-сервер как stateless HTTP-эндпоинт с DI, контекстом запроса, аутентификацией и фильтрами вызова инструментов
+- **Регистрация инструментов во время сборки** - `Capastrum.Mcp.Tooling` превращает классы с `[McpServerToolType]` в типизированные обработчики и JSON-схемы без рефлексии
 - **Human-in-the-loop по умолчанию** - ACP-хост без обработчика разрешений запрещает каждое действие инструмента, а не разрешает его молча
 - **Типизированные контракты от начала до конца** - сгенерированные сериализаторы, записи и перечисления для каждой формы протокола; пользовательские данные остаются `JsonElement`
 - **Три транспорта** - JSON с разделением строк в stdio, текстовые кадры WebSocket и HTTP POST с заголовками протокола MCP
@@ -53,6 +54,7 @@ Capastrum - **"швейцарский нож" для C#-разработчико
 | --- | --- |
 | MCP-сервер | `Capastrum.Mcp` |
 | MCP-сервер в ASP.NET Core | `Capastrum.Mcp.AspNetCore` |
+| Инструменты MCP по атрибутам | `Capastrum.Mcp.Tooling` |
 | MCP-клиент | `Capastrum.Mcp.Client` |
 | ACP-хост, управляющий агентом | `Capastrum.Acp` |
 | ACP-агент | `Capastrum.Acp.Server` |
@@ -61,6 +63,7 @@ Capastrum - **"швейцарский нож" для C#-разработчико
 ```sh
 dotnet add package Capastrum.Mcp
 dotnet add package Capastrum.Mcp.AspNetCore
+dotnet add package Capastrum.Mcp.Tooling
 dotnet add package Capastrum.Mcp.Client
 dotnet add package Capastrum.Acp
 dotnet add package Capastrum.Acp.Server
@@ -181,6 +184,7 @@ await server.RunAsync(Console.OpenStandardInput(), Console.OpenStandardOutput())
 | `Capastrum.Mcp.Protocol` | Контракты и сериализатор MCP 2026-07-28 | `Capastrum.JsonRpc` |
 | `Capastrum.Mcp` | MCP-сервер: инструменты, ресурсы, промпты, HTTP | `Capastrum.Mcp.Protocol` |
 | `Capastrum.Mcp.AspNetCore` | ASP.NET Core-хост: DI, HTTP-эндпоинт, контекст запроса, фильтры | `Capastrum.Mcp` |
+| `Capastrum.Mcp.Tooling` | Инструменты по атрибутам и source generator | `Capastrum.Mcp.AspNetCore` |
 | `Capastrum.Mcp.Client` | MCP-клиент: stdio, WebSocket и HTTP | `Capastrum.Mcp.Protocol` |
 | `Capastrum.Acp.Protocol` | Контракты и сериализатор ACP v1 | `Capastrum.JsonRpc` |
 | `Capastrum.Acp` | ACP-хост: запуск процесса, разрешения, файлы, терминалы | `Capastrum.Acp.Protocol` |
@@ -228,7 +232,7 @@ pwsh ./eng/verify-packages.ps1
 dotnet run -c Release --project benchmarks/Capastrum.Benchmarks -- --filter "*"
 ```
 
-CI собирает, тестирует, упаковывает и проверяет все семь пакетов при каждом push и pull request.
+CI собирает, тестирует, упаковывает и проверяет все десять пакетов при каждом push и pull request.
 
 Процесс для контрибьюторов, ветки и соглашения о коммитах: [CONTRIBUTING.md](CONTRIBUTING.md).
 

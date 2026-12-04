@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Capastrum.Mcp.Tooling/Capastrum.Mcp.Tooling.csproj" />
+    <ProjectReference Include="../../src/Capastrum.Mcp.Client/Capastrum.Mcp.Client.csproj" />
+    <ProjectReference Include="../../src/Capastrum.Mcp.Tooling/Generator/Capastrum.Mcp.Tooling.Generator.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

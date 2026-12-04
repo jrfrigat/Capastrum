@@ -10,6 +10,8 @@
 | :-- | :-- |
 | `Capastrum.Mcp.Protocol` | MCP 2026-07-28 contracts and source-generated serializer |
 | `Capastrum.Mcp` | Server: tools, resources, prompts, completion, subscriptions, HTTP |
+| `Capastrum.Mcp.AspNetCore` | ASP.NET Core host: DI, endpoint, request context, filters |
+| `Capastrum.Mcp.Tooling` | Attribute-based tools and a compile-time source generator |
 | `Capastrum.Mcp.Client` | Client: stdio, WebSocket, HTTP, MRTR resolution |
 
 The protocol is stateless at its core. Every request carries its protocol version and client capabilities in `_meta`, servers advertise themselves through `server/discover`, and results declare their kind with `resultType`. Servers can be hosted as a stdio process, behind an HTTP endpoint, or over any duplex `IJsonRpcTransport`.
@@ -159,6 +161,29 @@ await app.RunAsync();
 `McpRequestContextAccessor.CurrentContext` exposes the `HttpContext`, route values and the authenticated `User` to a tool handler. `AddToolCallFilter<TFilter>()` adds a filter around tool calls; the default `McpExceptionToolCallFilter` turns an unhandled exception into an MCP error result.
 
 The endpoint is stateless: POST carries one JSON-RPC request or notification (202), other methods receive 405, and subscriptions or streaming are not available. `samples/McpAotHost` shows a Native AOT host with `JsonSerializerIsReflectionEnabledByDefault=false`.
+
+### Attribute-based tools
+
+`Capastrum.Mcp.Tooling` registers tools from annotated methods at build time. The package ships an incremental source generator, so handlers and JSON schemas are compiled into the application without reflection:
+
+```csharp
+using Capastrum.Mcp.Tooling;
+
+[McpServerToolType]
+public sealed class EchoTools(EchoService service)
+{
+    [McpServerTool(Name = "echo", Description = "Echoes a value.")]
+    public string Echo(string value) => service.Echo(value);
+}
+
+builder.Services
+    .AddCapastrumMcpServer(new McpServerOptions { Name = "MyServer", Version = "1.0.0" })
+    .AddGeneratedMcpTools();
+```
+
+Parameters may be `string`, `bool`, `int`, `long`, `double`, `decimal`, `Guid`, `DateTime`, `JsonElement`, an enum or a nullable form of these. `CancellationToken` and `McpRequestContext` are injected and do not appear in the schema. Methods may return `void`, `McpResult`, `string`, `JsonElement` or one of the scalar types, directly or through `Task`/`ValueTask`; unsupported types fail the build with a `CAPMCP` diagnostic.
+
+Instance tool types are registered as scoped services, so constructor injection works. Arguments are validated against the generated schema: a missing required argument or an unknown enum value returns an MCP error result. `Name` defaults to the method name, `Title` defaults to the method name, and `Description` can be set on the attribute or with `System.ComponentModel.DescriptionAttribute`. The generator emits `AddGeneratedMcpTools()` into the `Capastrum.Mcp.Tooling` namespace.
 
 ---
 

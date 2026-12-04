@@ -23,7 +23,7 @@ Capastrum is the **Swiss army knife for C# developers who work with AI models an
 
 **Fast by construction.** `System.Text.Json` source generation, `System.IO.Pipelines` framing and allocation-conscious hot paths keep the protocol layer out of the way.
 
-**9 packages - MCP server + client + ASP.NET Core host - ACP host + agent + Claude Code bridge - stdio / WebSocket / HTTP - .NET 11 - MIT**
+**10 packages - MCP server + client + ASP.NET Core host + source-generated tools - ACP host + agent + Claude Code bridge - stdio / WebSocket / HTTP - .NET 11 - MIT**
 
 ---
 
@@ -34,6 +34,7 @@ Capastrum is the **Swiss army knife for C# developers who work with AI models an
 - **Both directions of each protocol** - serve tools with `Capastrum.Mcp`, consume external servers with `Capastrum.Mcp.Client`, orchestrate agents with `Capastrum.Acp`, expose your own agent with `Capastrum.Acp.Server`
 - **Native Claude Code bridge** - `Capastrum.Acp.ClaudeCode` drives a local `claude` process and exposes it over ACP; launch it as a native .NET executable or through the `npx` adapter
 - **ASP.NET Core hosting** - `Capastrum.Mcp.AspNetCore` mounts an MCP server as a stateless HTTP endpoint with DI, request context, authentication and tool call filters
+- **Compile-time tool registration** - `Capastrum.Mcp.Tooling` turns `[McpServerToolType]` classes into typed tool handlers and JSON schemas at build time, without reflection
 - **Human-in-the-loop by default** - an ACP host that registers no permission handler denies every tool action instead of silently allowing it
 - **Typed contracts end to end** - generated JSON serializers, records and enums for every protocol shape; application-defined payloads stay as `JsonElement`
 - **Three transports** - newline-delimited JSON over stdio, WebSocket text frames and HTTP POST with MCP protocol headers
@@ -53,6 +54,7 @@ Pick the packages for the side of the protocol you need:
 | --- | --- |
 | An MCP server | `Capastrum.Mcp` |
 | An MCP server in ASP.NET Core | `Capastrum.Mcp.AspNetCore` |
+| Generated MCP tools with attributes | `Capastrum.Mcp.Tooling` |
 | An MCP client | `Capastrum.Mcp.Client` |
 | An ACP host that drives an agent | `Capastrum.Acp` |
 | An ACP agent | `Capastrum.Acp.Server` |
@@ -61,6 +63,7 @@ Pick the packages for the side of the protocol you need:
 ```sh
 dotnet add package Capastrum.Mcp
 dotnet add package Capastrum.Mcp.AspNetCore
+dotnet add package Capastrum.Mcp.Tooling
 dotnet add package Capastrum.Mcp.Client
 dotnet add package Capastrum.Acp
 dotnet add package Capastrum.Acp.Server
@@ -181,6 +184,7 @@ Inside a prompt turn, `AcpPromptContext` provides `SendUpdateAsync`, `RequestPer
 | `Capastrum.Mcp.Protocol` | MCP 2026-07-28 contracts and serializer | `Capastrum.JsonRpc` |
 | `Capastrum.Mcp` | MCP server: tools, resources, prompts, HTTP | `Capastrum.Mcp.Protocol` |
 | `Capastrum.Mcp.AspNetCore` | ASP.NET Core host: DI, HTTP endpoint, request context, filters | `Capastrum.Mcp` |
+| `Capastrum.Mcp.Tooling` | Attribute-based tools and a compile-time source generator | `Capastrum.Mcp.AspNetCore` |
 | `Capastrum.Mcp.Client` | MCP client: stdio, WebSocket and HTTP | `Capastrum.Mcp.Protocol` |
 | `Capastrum.Acp.Protocol` | ACP v1 contracts and serializer | `Capastrum.JsonRpc` |
 | `Capastrum.Acp` | ACP host: process launch, permissions, files, terminals | `Capastrum.Acp.Protocol` |
@@ -228,7 +232,7 @@ Run the benchmarks:
 dotnet run -c Release --project benchmarks/Capastrum.Benchmarks -- --filter "*"
 ```
 
-CI builds, tests, packs and verifies all seven packages on every push and pull request.
+CI builds, tests, packs and verifies all ten packages on every push and pull request.
 
 Contributor workflow, branch and commit conventions: [CONTRIBUTING.md](CONTRIBUTING.md).
 

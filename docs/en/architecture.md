@@ -10,6 +10,8 @@
 Capastrum.JsonRpc
 |- Capastrum.Mcp.Protocol
 |  |- Capastrum.Mcp
+|  |  `- Capastrum.Mcp.AspNetCore
+|  |     `- Capastrum.Mcp.Tooling
 |  `- Capastrum.Mcp.Client
 `- Capastrum.Acp.Protocol
    |- Capastrum.Acp
