@@ -11,6 +11,7 @@
 | `Capastrum.Acp.Protocol` | Контракты и source-generated сериализатор ACP v1 |
 | `Capastrum.Acp` | Хост: запускает агента, обслуживает его запросы, применяет разрешения |
 | `Capastrum.Acp.Server` | Агент: сессии, промпты, обновления, исходящие запросы |
+| `Capastrum.Acp.ClaudeCode` | Мост: нативный агент Claude Code и помощник запуска native/npx |
 
 ACP соединяет редактор или другой хост с агентом через stdio. Хост владеет процессом, рабочим пространством и границей безопасности; агент запрашивает разрешение перед запуском команды или записью файла. Capastrum реализует обе стороны на одних и тех же типизированных контрактах.
 
@@ -19,15 +20,21 @@ ACP соединяет редактор или другой хост с аген
 ## Хост
 
 ```csharp
-await using var agent = await AcpAgentClient.StartAsync(new AcpClientOptions
-{
-    Executable = "npx",
-    Arguments = ["-y", "@zed-industries/claude-code-acp"],
-    WorkspaceRoot = "/path/to/project",
-});
+using Capastrum.Acp;
+using Capastrum.Acp.ClaudeCode;
+
+// Нативно: опубликованный ClaudeCodeAgentSample (или любой ACP-агент).
+var options = ClaudeCodeLaunch.Native("/path/to/ClaudeCodeAgentSample", "/path/to/project");
+
+// npx: адаптер @zed-industries/claude-code-acp.
+// var options = ClaudeCodeLaunch.Npx("/path/to/project");
+
+await using var agent = await AcpAgentClient.StartAsync(options);
 ```
 
 `StartAsync` запускает процесс, подключается через stdio с разделением строк и выполняет `initialize`. Используйте `ConnectAsync` с готовым `IJsonRpcTransport` для тестов, пользовательских транспортов или уже запущенного агента.
+
+`ClaudeCodeLaunch` только собирает `AcpClientOptions`; сам хост остаётся универсальным. `samples/AcpHostSample` принимает `--native <path>` или `--npx`, а `samples/ClaudeCodeAgentSample` - исполняемый нативный мост, который можно опубликовать self-contained.
 
 ### Жизненный цикл сессии
 
@@ -90,6 +97,32 @@ agent.OnSessionUpdate(update => Console.WriteLine(update.Text));
 ```
 
 Уведомления `session/update` вызывают `SessionUpdated`; `update.Text` возвращает текст обновлений с текстовыми фрагментами. `CancelAsync(sessionId)` отправляет `session/cancel`. Отмена токена, переданного в `SendPromptAsync`, делает то же самое, а агент должен ответить `stopReason=cancelled`.
+
+---
+
+## Нативный мост к Claude Code
+
+`Capastrum.Acp.ClaudeCode` даёт нативного ACP-агента для Claude Code. `ClaudeCodeAgent` запускает локальный `claude` с `--print`, потоковым JSON на вход и выход, частичными сообщениями и `--permission-prompt-tool stdio`, транслирует его поток в ACP-обновления и отвечает на control-запросы CLI.
+
+```csharp
+using Capastrum.Acp.ClaudeCode;
+
+await using var agent = new ClaudeCodeAgent(new ClaudeCodeAgentOptions
+{
+    Model = "sonnet",
+    PermissionMode = "acceptEdits",
+});
+
+await agent.RunAsync(Console.OpenStandardInput(), Console.OpenStandardOutput());
+```
+
+Мост преобразует текстовые и thinking-дельты в `agent_message_chunk` и `agent_thought_chunk`, вызовы инструментов и их результаты - в обновления tool call, `can_use_tool` - в `session/request_permission`, а отмену - в interrupt-запрос CLI. MCP-серверы из `session/new` передаются Claude Code через `--mcp-config`.
+
+`ClaudeCodeAgentOptions` настраивает executable, модель, режим разрешений, системные промпты, дополнительные каталоги, разрешённые и запрещённые инструменты, максимум ходов, частичные сообщения и callback stderr.
+
+Ограничения: `session/load` не воспроизводит историю, поэтому capability `loadSession` выключена; `session/resume` запускает Claude Code с `--resume`; аутентификация остаётся у CLI (`claude /login`); `session/close` останавливает процесс, но не удаляет историю Claude Code на диске.
+
+`samples/ClaudeCodeAgentSample` - исполняемый нативный агент. Опубликуйте его self-contained и передайте путь в `ClaudeCodeLaunch.Native`; `samples/AcpHostSample --npx` использует npm-адаптер.
 
 ---
 
@@ -162,6 +195,7 @@ await server.RunAsync(Console.OpenStandardInput(), Console.OpenStandardOutput())
 ## Безопасность
 
 - Нет обработчика разрешений - значит, запрещено. Зарегистрируйте его до запуска сессии в недоверенном рабочем пространстве.
+- Нативный мост к Claude Code сохраняет эту границу: каждый `can_use_tool` превращается в `session/request_permission`; неявного разрешения нет.
 - Обработчики файлов явные. Отсутствующий обработчик - это ошибка, а не неограниченный доступ.
 - Процессы терминалов работают с идентичностью хоста. Ограничьте рабочее пространство и проверяйте запросы разрешений перед одобрением.
 - `ConfirmationResult.Allowed` соответствует `allow_once`; он не выдаёт разрешение на всю сессию или навсегда.

@@ -9,13 +9,13 @@
 <p align="center">🌐 <a href="README.md">English</a> | <b>Русский</b></p>
 
 [![CI](https://github.com/jrfrigat/Capastrum/actions/workflows/ci.yml/badge.svg)](https://github.com/jrfrigat/Capastrum/actions/workflows/ci.yml)
-[![NuGet](https://img.shields.io/badge/NuGet-7%20packages-004880?logo=nuget)](https://www.nuget.org/packages?q=Capastrum)
+[![NuGet](https://img.shields.io/badge/NuGet-8%20packages-004880?logo=nuget)](https://www.nuget.org/packages?q=Capastrum)
 [![.NET](https://img.shields.io/badge/.NET-10-512BD4)](https://dotnet.microsoft.com/)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-14B8A6)](https://modelcontextprotocol.io/)
 [![ACP](https://img.shields.io/badge/ACP-v1-8B5CF6)](https://agentclientprotocol.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Capastrum - **"швейцарский нож" для C#-разработчиков, которые работают с ИИ-моделями и агентами**. Семь независимых NuGet-пакетов реализуют **Model Context Protocol 2026-07-28** и **Agent Client Protocol v1** как строго типизированные контракты JSON-RPC 2.0. Соберите MCP-сервер, подключитесь к чужому серверу, запускайте и контролируйте ACP-агента или предоставьте своё приложение как агента - без фреймворка, среды выполнения агентов и движка логирования.
+Capastrum - **"швейцарский нож" для C#-разработчиков, которые работают с ИИ-моделями и агентами**. Восемь независимых NuGet-пакетов реализуют **Model Context Protocol 2026-07-28** и **Agent Client Protocol v1** как строго типизированные контракты JSON-RPC 2.0, а сверху - нативный мост к Claude Code. Соберите MCP-сервер, подключитесь к чужому серверу, запускайте и контролируйте ACP-агента или предоставьте своё приложение как агента - без фреймворка, среды выполнения агентов и движка логирования.
 
 **Инструмент, а не фреймворк.** Каждый пакет делает одну задачу и не вмешивается в архитектуру приложения. Ваши DI, конфигурация, логирование и жизненный цикл остаются вашими; Capastrum даёт только протокольный слой.
 
@@ -23,7 +23,7 @@ Capastrum - **"швейцарский нож" для C#-разработчико
 
 **Быстрота по построению.** Source generation в `System.Text.Json`, кадрирование через `System.IO.Pipelines` и продуманные горячие пути не дают протокольному слою мешать приложению.
 
-**7 пакетов - MCP-сервер + клиент - ACP-хост + агент - stdio / WebSocket / HTTP - .NET 10 - MIT**
+**8 пакетов - MCP-сервер + клиент - ACP-хост + агент + мост к Claude Code - stdio / WebSocket / HTTP - .NET 10 - MIT**
 
 ---
 
@@ -32,6 +32,7 @@ Capastrum - **"швейцарский нож" для C#-разработчико
 - **Полное покрытие MCP 2026-07-28** - `server/discover`, инструменты, ресурсы, шаблоны ресурсов, промпты, completion, подписки, sampling, roots и elicitation
 - **Полное покрытие ACP v1** - инициализация и аутентификация, сессии, промпты, обновления сессий, разрешения, файловая система, терминалы, elicitation и отмена
 - **Обе стороны каждого протокола** - отдавайте инструменты через `Capastrum.Mcp`, подключайтесь к внешним серверам через `Capastrum.Mcp.Client`, оркестрируйте агентов через `Capastrum.Acp`, предоставляйте собственного агента через `Capastrum.Acp.Server`
+- **Нативный мост к Claude Code** - `Capastrum.Acp.ClaudeCode` запускает локальный `claude` и предоставляет его по ACP; работает как нативный .NET-исполняемый файл или через `npx`-адаптер
 - **Human-in-the-loop по умолчанию** - ACP-хост без обработчика разрешений запрещает каждое действие инструмента, а не разрешает его молча
 - **Типизированные контракты от начала до конца** - сгенерированные сериализаторы, записи и перечисления для каждой формы протокола; пользовательские данные остаются `JsonElement`
 - **Три транспорта** - JSON с разделением строк в stdio, текстовые кадры WebSocket и HTTP POST с заголовками протокола MCP
@@ -53,12 +54,14 @@ Capastrum - **"швейцарский нож" для C#-разработчико
 | MCP-клиент | `Capastrum.Mcp.Client` |
 | ACP-хост, управляющий агентом | `Capastrum.Acp` |
 | ACP-агент | `Capastrum.Acp.Server` |
+| Нативный ACP-агент Claude Code | `Capastrum.Acp.ClaudeCode` |
 
 ```sh
 dotnet add package Capastrum.Mcp
 dotnet add package Capastrum.Mcp.Client
 dotnet add package Capastrum.Acp
 dotnet add package Capastrum.Acp.Server
+dotnet add package Capastrum.Acp.ClaudeCode
 ```
 
 ### MCP-сервер
@@ -107,14 +110,16 @@ var result = await client.CallToolAsync(
 
 ```csharp
 using Capastrum.Acp;
+using Capastrum.Acp.ClaudeCode;
 using Capastrum.Acp.Protocol;
 
-await using var agent = await AcpAgentClient.StartAsync(new AcpClientOptions
-{
-    Executable = "npx",
-    Arguments = ["-y", "@zed-industries/claude-code-acp"],
-    WorkspaceRoot = "/path/to/project",
-});
+// Нативно: опубликованный ClaudeCodeAgentSample (или любой ACP-агент).
+var options = ClaudeCodeLaunch.Native("/path/to/ClaudeCodeAgentSample", "/path/to/project");
+
+// npx: адаптер @zed-industries/claude-code-acp.
+// var options = ClaudeCodeLaunch.Npx("/path/to/project");
+
+await using var agent = await AcpAgentClient.StartAsync(options);
 
 agent.OnSessionUpdate(update => Console.WriteLine(update.Text));
 agent.OnActionConfirm((request, _) => ValueTask.FromResult(
@@ -129,6 +134,8 @@ await agent.SendPromptAsync(
 ```
 
 `OnActionConfirm` - это граница безопасности: проверяйте каждую команду терминала и правку файла до их выполнения. Доступ к файлам и elicitation регистрируются так же через `OnReadTextFile`, `OnWriteTextFile` и `OnElicitation`.
+
+`ClaudeCodeLaunch` только собирает `AcpClientOptions`; сам хост остаётся универсальным. `samples/AcpHostSample` принимает `--native <path>` или `--npx`, а `samples/ClaudeCodeAgentSample` - исполняемый нативный мост, который можно опубликовать self-contained.
 
 ### ACP-агент
 
@@ -174,6 +181,7 @@ await server.RunAsync(Console.OpenStandardInput(), Console.OpenStandardOutput())
 | `Capastrum.Acp.Protocol` | Контракты и сериализатор ACP v1 | `Capastrum.JsonRpc` |
 | `Capastrum.Acp` | ACP-хост: запуск процесса, разрешения, файлы, терминалы | `Capastrum.Acp.Protocol` |
 | `Capastrum.Acp.Server` | Сервер ACP-агента | `Capastrum.Acp.Protocol` |
+| `Capastrum.Acp.ClaudeCode` | Нативный ACP-агент Claude Code и помощник запуска native/npx | `Capastrum.Acp`, `Capastrum.Acp.Server` |
 
 Каждый пакет публикуется отдельно. Общего пакета-зонтика нет, поэтому приложение никогда не несёт реализацию протокола, которую не использует.
 

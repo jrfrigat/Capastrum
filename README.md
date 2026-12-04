@@ -9,13 +9,13 @@
 <p align="center">🌐 <b>English</b> | <a href="README.ru.md">Русский</a></p>
 
 [![CI](https://github.com/jrfrigat/Capastrum/actions/workflows/ci.yml/badge.svg)](https://github.com/jrfrigat/Capastrum/actions/workflows/ci.yml)
-[![NuGet](https://img.shields.io/badge/NuGet-7%20packages-004880?logo=nuget)](https://www.nuget.org/packages?q=Capastrum)
+[![NuGet](https://img.shields.io/badge/NuGet-8%20packages-004880?logo=nuget)](https://www.nuget.org/packages?q=Capastrum)
 [![.NET](https://img.shields.io/badge/.NET-10-512BD4)](https://dotnet.microsoft.com/)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-14B8A6)](https://modelcontextprotocol.io/)
 [![ACP](https://img.shields.io/badge/ACP-v1-8B5CF6)](https://agentclientprotocol.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Capastrum is the **Swiss army knife for C# developers who work with AI models and agents**. Seven independent NuGet packages implement the **Model Context Protocol 2026-07-28** and the **Agent Client Protocol v1** as strictly typed JSON-RPC 2.0 contracts. Build an MCP server, connect to someone else's, launch and supervise an ACP agent, or expose your application as one - without adopting a framework, an agent runtime or a logging engine.
+Capastrum is the **Swiss army knife for C# developers who work with AI models and agents**. Eight independent NuGet packages implement the **Model Context Protocol 2026-07-28** and the **Agent Client Protocol v1** as strictly typed JSON-RPC 2.0 contracts, with a native Claude Code bridge on top. Build an MCP server, connect to someone else's, launch and supervise an ACP agent, or expose your application as one - without adopting a framework, an agent runtime or a logging engine.
 
 **A tool, not a framework.** Every package does one job and stays out of your architecture. The application keeps its own dependency injection, configuration, logging and lifetime; Capastrum provides the protocol layer and nothing more.
 
@@ -23,7 +23,7 @@ Capastrum is the **Swiss army knife for C# developers who work with AI models an
 
 **Fast by construction.** `System.Text.Json` source generation, `System.IO.Pipelines` framing and allocation-conscious hot paths keep the protocol layer out of the way.
 
-**7 packages - MCP server + client - ACP host + agent - stdio / WebSocket / HTTP - .NET 10 - MIT**
+**8 packages - MCP server + client - ACP host + agent + Claude Code bridge - stdio / WebSocket / HTTP - .NET 10 - MIT**
 
 ---
 
@@ -32,6 +32,7 @@ Capastrum is the **Swiss army knife for C# developers who work with AI models an
 - **Full MCP 2026-07-28 coverage** - `server/discover`, tools, resources, resource templates, prompts, completion, subscriptions, sampling, roots and elicitation
 - **Full ACP v1 coverage** - initialize and authentication, sessions, prompts, session updates, permissions, file system, terminals, elicitation and cancellation
 - **Both directions of each protocol** - serve tools with `Capastrum.Mcp`, consume external servers with `Capastrum.Mcp.Client`, orchestrate agents with `Capastrum.Acp`, expose your own agent with `Capastrum.Acp.Server`
+- **Native Claude Code bridge** - `Capastrum.Acp.ClaudeCode` drives a local `claude` process and exposes it over ACP; launch it as a native .NET executable or through the `npx` adapter
 - **Human-in-the-loop by default** - an ACP host that registers no permission handler denies every tool action instead of silently allowing it
 - **Typed contracts end to end** - generated JSON serializers, records and enums for every protocol shape; application-defined payloads stay as `JsonElement`
 - **Three transports** - newline-delimited JSON over stdio, WebSocket text frames and HTTP POST with MCP protocol headers
@@ -53,12 +54,14 @@ Pick the packages for the side of the protocol you need:
 | An MCP client | `Capastrum.Mcp.Client` |
 | An ACP host that drives an agent | `Capastrum.Acp` |
 | An ACP agent | `Capastrum.Acp.Server` |
+| A native Claude Code ACP agent | `Capastrum.Acp.ClaudeCode` |
 
 ```sh
 dotnet add package Capastrum.Mcp
 dotnet add package Capastrum.Mcp.Client
 dotnet add package Capastrum.Acp
 dotnet add package Capastrum.Acp.Server
+dotnet add package Capastrum.Acp.ClaudeCode
 ```
 
 ### MCP server
@@ -107,14 +110,16 @@ The client performs `server/discover` on connect and resolves multi-round-trip r
 
 ```csharp
 using Capastrum.Acp;
+using Capastrum.Acp.ClaudeCode;
 using Capastrum.Acp.Protocol;
 
-await using var agent = await AcpAgentClient.StartAsync(new AcpClientOptions
-{
-    Executable = "npx",
-    Arguments = ["-y", "@zed-industries/claude-code-acp"],
-    WorkspaceRoot = "/path/to/project",
-});
+// Native: a published ClaudeCodeAgentSample (or any ACP agent executable).
+var options = ClaudeCodeLaunch.Native("/path/to/ClaudeCodeAgentSample", "/path/to/project");
+
+// npx: the @zed-industries/claude-code-acp adapter.
+// var options = ClaudeCodeLaunch.Npx("/path/to/project");
+
+await using var agent = await AcpAgentClient.StartAsync(options);
 
 agent.OnSessionUpdate(update => Console.WriteLine(update.Text));
 agent.OnActionConfirm((request, _) => ValueTask.FromResult(
@@ -129,6 +134,8 @@ await agent.SendPromptAsync(
 ```
 
 `OnActionConfirm` is the security boundary: inspect every terminal command and file edit before it runs. File access and elicitation handlers are registered the same way with `OnReadTextFile`, `OnWriteTextFile` and `OnElicitation`.
+
+`ClaudeCodeLaunch` only builds `AcpClientOptions`; the host itself stays protocol-generic. `samples/AcpHostSample` accepts `--native <path>` or `--npx`, and `samples/ClaudeCodeAgentSample` is the native bridge executable and can be published self-contained.
 
 ### ACP agent
 
@@ -174,6 +181,7 @@ Inside a prompt turn, `AcpPromptContext` provides `SendUpdateAsync`, `RequestPer
 | `Capastrum.Acp.Protocol` | ACP v1 contracts and serializer | `Capastrum.JsonRpc` |
 | `Capastrum.Acp` | ACP host: process launch, permissions, files, terminals | `Capastrum.Acp.Protocol` |
 | `Capastrum.Acp.Server` | ACP agent server | `Capastrum.Acp.Protocol` |
+| `Capastrum.Acp.ClaudeCode` | Native Claude Code ACP agent and native/npx launch helper | `Capastrum.Acp`, `Capastrum.Acp.Server` |
 
 Every package is published separately. There is no umbrella package, so an application never carries a protocol implementation it does not use.
 

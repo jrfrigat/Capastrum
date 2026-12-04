@@ -13,10 +13,11 @@ Capastrum.JsonRpc
 |  `- Capastrum.Mcp.Client
 `- Capastrum.Acp.Protocol
    |- Capastrum.Acp
-   `- Capastrum.Acp.Server
+   |- Capastrum.Acp.Server
+   `- Capastrum.Acp.ClaudeCode  (composes Capastrum.Acp and Capastrum.Acp.Server)
 ```
 
-The graph is a tree with one shared root. A package references only what is directly below it, and MCP never references ACP or the other way around. An application can take one branch, both branches, or a single leaf without carrying the rest.
+The graph is a tree with one shared root and one composition leaf: `Capastrum.Acp.ClaudeCode` references both ACP branches. Every other package references only what is directly below it, and MCP never references ACP or the other way around. An application can take one branch, both branches, or a single leaf without carrying the rest.
 
 | Layer | Owns | Does not own |
 | :-- | :-- | :-- |
@@ -24,6 +25,7 @@ The graph is a tree with one shared root. A package references only what is dire
 | `*.Protocol` | Typed records, enums, method and notification names, serializers | Transport, dispatch, application behavior |
 | `Capastrum.Mcp` / `.Client` | MCP dispatch, registration, discovery, MRTR, subscriptions | Hosting, DI, logging, configuration |
 | `Capastrum.Acp` / `.Server` | ACP host and agent behavior, permissions, files, terminals | Editor UI, agent logic, workspace policy |
+| `Capastrum.Acp.ClaudeCode` | Native Claude Code process, stream-json mapping, ACP bridge, native/npx launch helper | Authentication, agent runtime, editor UI |
 
 ---
 
@@ -100,7 +102,7 @@ var result = await peer.InvokeAsync(
 
 ## Testing
 
-The repository has six test projects:
+The repository has seven test projects:
 
 | Project | Focus |
 | :-- | :-- |
@@ -109,6 +111,7 @@ The repository has six test projects:
 | `Capastrum.Mcp.Client.Tests` | Discovery, calls, notifications, handlers |
 | `Capastrum.Acp.Tests` | Host permissions, files, terminals, sessions |
 | `Capastrum.Acp.Server.Tests` | Agent dispatch, prompt turns, cancellation |
+| `Capastrum.Acp.ClaudeCode.Tests` | CLI protocol, bridge mapping, fake CLI process, launch modes |
 | `Capastrum.Conformance.Tests` | Protocol surface and a cross-protocol end-to-end chain |
 
 The conformance project checks that every declared method is implemented and that the ACP host -> agent -> MCP client -> MCP server path works as one system.

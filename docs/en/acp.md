@@ -11,6 +11,7 @@
 | `Capastrum.Acp.Protocol` | ACP v1 contracts and source-generated serializer |
 | `Capastrum.Acp` | Host: launches an agent, serves its requests, enforces permissions |
 | `Capastrum.Acp.Server` | Agent: sessions, prompts, updates, outbound requests |
+| `Capastrum.Acp.ClaudeCode` | Bridge: native Claude Code agent and native/npx launch helper |
 
 ACP connects an editor or another host to an agent over stdio. The host owns the process, the workspace and the security boundary; the agent asks for permission before it runs a command or writes a file. Capastrum implements both sides with the same typed contracts.
 
@@ -19,15 +20,21 @@ ACP connects an editor or another host to an agent over stdio. The host owns the
 ## Host
 
 ```csharp
-await using var agent = await AcpAgentClient.StartAsync(new AcpClientOptions
-{
-    Executable = "npx",
-    Arguments = ["-y", "@zed-industries/claude-code-acp"],
-    WorkspaceRoot = "/path/to/project",
-});
+using Capastrum.Acp;
+using Capastrum.Acp.ClaudeCode;
+
+// Native: a published ClaudeCodeAgentSample (or any ACP agent executable).
+var options = ClaudeCodeLaunch.Native("/path/to/ClaudeCodeAgentSample", "/path/to/project");
+
+// npx: the @zed-industries/claude-code-acp adapter.
+// var options = ClaudeCodeLaunch.Npx("/path/to/project");
+
+await using var agent = await AcpAgentClient.StartAsync(options);
 ```
 
 `StartAsync` launches the process, connects over newline-delimited stdio and performs `initialize`. Use `ConnectAsync` with an existing `IJsonRpcTransport` for tests, custom transports or an agent that is already running.
+
+`ClaudeCodeLaunch` only builds `AcpClientOptions`; the host stays protocol-generic. `samples/AcpHostSample` accepts `--native <path>` or `--npx`, and `samples/ClaudeCodeAgentSample` is the native bridge executable and can be published self-contained.
 
 ### Session lifecycle
 
@@ -90,6 +97,32 @@ agent.OnSessionUpdate(update => Console.WriteLine(update.Text));
 ```
 
 `session/update` notifications raise `SessionUpdated`; `update.Text` returns the text of content-chunk updates. `CancelAsync(sessionId)` sends `session/cancel`. Cancelling the token passed to `SendPromptAsync` does the same, and the agent is expected to answer with `stopReason=cancelled`.
+
+---
+
+## Native Claude Code bridge
+
+`Capastrum.Acp.ClaudeCode` provides a native ACP agent for Claude Code. `ClaudeCodeAgent` launches the local `claude` executable with `--print`, stream-json input and output, partial messages and `--permission-prompt-tool stdio`, then translates the CLI stream into ACP updates and answers its control requests.
+
+```csharp
+using Capastrum.Acp.ClaudeCode;
+
+await using var agent = new ClaudeCodeAgent(new ClaudeCodeAgentOptions
+{
+    Model = "sonnet",
+    PermissionMode = "acceptEdits",
+});
+
+await agent.RunAsync(Console.OpenStandardInput(), Console.OpenStandardOutput());
+```
+
+The bridge maps text and thinking deltas to `agent_message_chunk` and `agent_thought_chunk`, tool calls and results to tool call updates, `can_use_tool` to `session/request_permission`, and cancellation to the CLI interrupt request. MCP servers from `session/new` are passed to Claude Code through `--mcp-config`.
+
+`ClaudeCodeAgentOptions` configures the executable, model, permission mode, system prompts, additional directories, allowed and disallowed tools, max turns, partial messages and the stderr callback.
+
+Limitations: `session/load` does not replay history, so the `loadSession` capability is off; `session/resume` starts Claude Code with `--resume`; authentication belongs to the Claude Code CLI (`claude /login`); `session/close` stops the process but does not delete Claude Code history on disk.
+
+`samples/ClaudeCodeAgentSample` is the native agent executable. Publish it self-contained and pass its path to `ClaudeCodeLaunch.Native`; `samples/AcpHostSample --npx` uses the npm adapter instead.
 
 ---
 
@@ -162,6 +195,7 @@ Notifications:
 ## Security notes
 
 - No permission handler means deny. Register one before starting a session in an untrusted workspace.
+- The native Claude Code bridge keeps that boundary: every `can_use_tool` becomes `session/request_permission`; an allow decision is never implicit.
 - File handlers are explicit. A missing handler is an error, not unrestricted access.
 - Terminal processes run with the host's identity. Restrict the workspace and inspect permission requests before allowing them.
 - `ConfirmationResult.Allowed` maps to `allow_once`; it does not grant a session-wide or permanent permission.

@@ -1,3 +1,8 @@
+// Usage:
+//   dotnet run -- --npx
+//   dotnet run -- --native <path-to-ClaudeCodeAgentSample[.exe]> [agent args...]
+//   dotnet run -- <any-acp-agent-executable> [args...]
+
 using Capastrum.Acp;
 using Capastrum.Acp.ClaudeCode;
 using Capastrum.Acp.Protocol;
