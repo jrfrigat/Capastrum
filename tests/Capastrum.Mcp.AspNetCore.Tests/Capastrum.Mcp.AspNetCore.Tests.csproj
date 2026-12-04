@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Capastrum.Mcp.AspNetCore/Capastrum.Mcp.AspNetCore.csproj" />
+    <ProjectReference Include="../../src/Capastrum.Mcp.Client/Capastrum.Mcp.Client.csproj" />
+  </ItemGroup>
+</Project>
