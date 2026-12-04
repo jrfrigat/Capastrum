@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../../src/Capastrum.Acp/Capastrum.Acp.csproj" />
+    <ProjectReference Include="../../src/Capastrum.Acp.ClaudeCode/Capastrum.Acp.ClaudeCode.csproj" />
   </ItemGroup>
 </Project>

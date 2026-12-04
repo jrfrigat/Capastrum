@@ -1,18 +1,39 @@
 using Capastrum.Acp;
+using Capastrum.Acp.ClaudeCode;
 using Capastrum.Acp.Protocol;
 
-var executable = args.Length > 0 ? args[0] : "npx";
-var arguments = args.Length > 1
-    ? args[1..]
-    : new[] { "-y", "@zed-industries/claude-code-acp" };
 var workspace = Directory.GetCurrentDirectory();
 
-await using var agent = await AcpAgentClient.StartAsync(new AcpClientOptions
+AcpClientOptions options;
+if (args.Length == 0)
 {
-    Executable = executable,
-    Arguments = arguments,
-    WorkspaceRoot = workspace,
-});
+    options = ClaudeCodeLaunch.Npx(workspace);
+}
+else if (string.Equals(args[0], "--native", StringComparison.Ordinal))
+{
+    if (args.Length < 2)
+    {
+        Console.Error.WriteLine("Usage: AcpHostSample --native <path-to-agent> [args...]");
+        return;
+    }
+
+    options = ClaudeCodeLaunch.Native(args[1], workspace, args[2..]);
+}
+else if (string.Equals(args[0], "--npx", StringComparison.Ordinal))
+{
+    options = ClaudeCodeLaunch.Npx(workspace);
+}
+else
+{
+    options = new AcpClientOptions
+    {
+        Executable = args[0],
+        Arguments = args[1..],
+        WorkspaceRoot = workspace,
+    };
+}
+
+await using var agent = await AcpAgentClient.StartAsync(options);
 
 agent.OnSessionUpdate(update => Console.WriteLine(update.Text));
 agent.OnActionConfirm((permission, _) => ValueTask.FromResult(

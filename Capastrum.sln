@@ -51,6 +51,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Capastrum.Acp.ClaudeCode", 
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Capastrum.Acp.ClaudeCode.Tests", "tests\Capastrum.Acp.ClaudeCode.Tests\Capastrum.Acp.ClaudeCode.Tests.csproj", "{8B32CD02-6481-4B9D-9602-D1D56D564741}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ClaudeCodeAgentSample", "samples\ClaudeCodeAgentSample\ClaudeCodeAgentSample.csproj", "{32263388-15C3-4EB4-AD59-8D29E0554855}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -301,6 +303,18 @@ Global
 		{8B32CD02-6481-4B9D-9602-D1D56D564741}.Release|x64.Build.0 = Release|Any CPU
 		{8B32CD02-6481-4B9D-9602-D1D56D564741}.Release|x86.ActiveCfg = Release|Any CPU
 		{8B32CD02-6481-4B9D-9602-D1D56D564741}.Release|x86.Build.0 = Release|Any CPU
+		{32263388-15C3-4EB4-AD59-8D29E0554855}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{32263388-15C3-4EB4-AD59-8D29E0554855}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{32263388-15C3-4EB4-AD59-8D29E0554855}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{32263388-15C3-4EB4-AD59-8D29E0554855}.Debug|x64.Build.0 = Debug|Any CPU
+		{32263388-15C3-4EB4-AD59-8D29E0554855}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{32263388-15C3-4EB4-AD59-8D29E0554855}.Debug|x86.Build.0 = Debug|Any CPU
+		{32263388-15C3-4EB4-AD59-8D29E0554855}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{32263388-15C3-4EB4-AD59-8D29E0554855}.Release|Any CPU.Build.0 = Release|Any CPU
+		{32263388-15C3-4EB4-AD59-8D29E0554855}.Release|x64.ActiveCfg = Release|Any CPU
+		{32263388-15C3-4EB4-AD59-8D29E0554855}.Release|x64.Build.0 = Release|Any CPU
+		{32263388-15C3-4EB4-AD59-8D29E0554855}.Release|x86.ActiveCfg = Release|Any CPU
+		{32263388-15C3-4EB4-AD59-8D29E0554855}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -326,5 +340,6 @@ Global
 		{5F849F0D-CBB4-416E-AAF5-3150744CB76C} = {5D20AA90-6969-D8BD-9DCD-8634F4692FDA}
 		{381FF525-922D-41EB-8422-CEA403F2F260} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{8B32CD02-6481-4B9D-9602-D1D56D564741} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{32263388-15C3-4EB4-AD59-8D29E0554855} = {5D20AA90-6969-D8BD-9DCD-8634F4692FDA}
 	EndGlobalSection
 EndGlobal
