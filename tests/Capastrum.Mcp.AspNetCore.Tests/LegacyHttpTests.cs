@@ -40,21 +40,40 @@ public sealed class LegacyHttpTests
                 .GetProperty("protocolVersion")
                 .GetString());
 
+        using var initializedResponse = await SendWithSessionAsync(
+            httpClient,
+            sessionId,
+            """{"jsonrpc":"2.0","method":"notifications/initialized"}""");
+        Assert.Equal(HttpStatusCode.Accepted, initializedResponse.StatusCode);
+
         var listTask = SendWithSessionAsync(
             httpClient,
             sessionId,
             """{"jsonrpc":"2.0","id":2,"method":"tools/list"}""");
+        var callTask = SendWithSessionAsync(
+            httpClient,
+            sessionId,
+            """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"echo","arguments":{"value":"legacy"}}}""");
         var discoverTask = SendCurrentAsync(
             httpClient,
-            """{"jsonrpc":"2.0","id":3,"method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}""",
+            """{"jsonrpc":"2.0","id":4,"method":"server/discover","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}""",
             McpProtocol.Methods.Discover);
 
-        await Task.WhenAll(listTask, discoverTask);
+        await Task.WhenAll(listTask, callTask, discoverTask);
 
         using var listDocument = JsonDocument.Parse(await (await listTask).Content.ReadAsStringAsync());
         Assert.Contains(
             listDocument.RootElement.GetProperty("result").GetProperty("tools").EnumerateArray(),
             static tool => tool.GetProperty("name").GetString() == "echo");
+
+        using var callDocument = JsonDocument.Parse(await (await callTask).Content.ReadAsStringAsync());
+        Assert.Equal(
+            "legacy",
+            callDocument.RootElement
+                .GetProperty("result")
+                .GetProperty("content")[0]
+                .GetProperty("text")
+                .GetString());
 
         using var discoverDocument = JsonDocument.Parse(await (await discoverTask).Content.ReadAsStringAsync());
         var supportedVersions = discoverDocument.RootElement
