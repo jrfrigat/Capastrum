@@ -47,13 +47,7 @@ public sealed class AcpTerminalHost : IAsyncDisposable, IDisposable
             }
         }
 
-        var startInfo = StdioProcessLauncher.CreateStartInfo(
-            request.Command,
-            request.Args,
-            request.Cwd,
-            environment,
-            redirectStandardOutput: true,
-            redirectStandardError: true);
+        var startInfo = CreateStartInfo(request, environment);
 
         var process = Process.Start(startInfo)
             ?? throw new InvalidOperationException($"Could not start '{request.Command}'.");
@@ -108,6 +102,59 @@ public sealed class AcpTerminalHost : IAsyncDisposable, IDisposable
             Truncated = truncated,
             ExitStatus = exitStatus,
         });
+    }
+
+    private static ProcessStartInfo CreateStartInfo(
+        AcpCreateTerminalRequest request,
+        IReadOnlyDictionary<string, string>? environment)
+    {
+        if (request.Args is { Count: > 0 })
+        {
+            return StdioProcessLauncher.CreateStartInfo(
+                request.Command,
+                request.Args,
+                request.Cwd,
+                environment,
+                redirectStandardOutput: true,
+                redirectStandardError: true);
+        }
+
+        // A client may send a complete command line in `command` with no arguments - the Claude Code
+        // adapter does that for its Bash tool - and such a line is meant for the system shell.
+        ProcessStartInfo startInfo;
+        if (OperatingSystem.IsWindows())
+        {
+            var interpreter = Environment.GetEnvironmentVariable("COMSPEC");
+            startInfo = new ProcessStartInfo(string.IsNullOrWhiteSpace(interpreter) ? "cmd.exe" : interpreter)
+            {
+                Arguments = "/d /s /c \"" + request.Command + "\"",
+            };
+        }
+        else
+        {
+            startInfo = new ProcessStartInfo("/bin/sh");
+            startInfo.ArgumentList.Add("-c");
+            startInfo.ArgumentList.Add(request.Command);
+        }
+
+        startInfo.UseShellExecute = false;
+        startInfo.RedirectStandardOutput = true;
+        startInfo.RedirectStandardError = true;
+
+        if (!string.IsNullOrEmpty(request.Cwd))
+        {
+            startInfo.WorkingDirectory = request.Cwd;
+        }
+
+        if (environment is not null)
+        {
+            foreach (var variable in environment)
+            {
+                startInfo.Environment[variable.Key] = variable.Value;
+            }
+        }
+
+        return startInfo;
     }
 
     /// <summary>Waits for a terminal to exit.</summary>
