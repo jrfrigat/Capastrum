@@ -71,40 +71,27 @@ public sealed class AcpAgentClient : IAsyncDisposable, IDisposable
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        if (string.IsNullOrWhiteSpace(options.Executable))
+        var executable = options.Executable;
+        if (string.IsNullOrWhiteSpace(executable))
         {
             throw new ArgumentException("An agent executable is required.", nameof(options));
         }
 
-        var startInfo = new ProcessStartInfo(options.Executable)
-        {
-            UseShellExecute = false,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true,
-            WorkingDirectory = options.WorkingDirectory ?? options.WorkspaceRoot,
-        };
-
-        foreach (var argument in options.Arguments)
-        {
-            startInfo.ArgumentList.Add(argument);
-        }
-
-        if (options.Environment is not null)
-        {
-            foreach (var variable in options.Environment)
-            {
-                startInfo.Environment[variable.Key] = variable.Value;
-            }
-        }
+        var startInfo = StdioProcessLauncher.CreateStartInfo(
+            executable,
+            options.Arguments,
+            options.WorkingDirectory ?? options.WorkspaceRoot,
+            options.Environment,
+            redirectStandardInput: true,
+            redirectStandardOutput: true,
+            redirectStandardError: true);
 
         var process = Process.Start(startInfo)
             ?? throw new InvalidOperationException($"Could not start '{options.Executable}'.");
 
         var transport = new NewlineJsonTransport(
-            process.StandardInput.BaseStream,
-            process.StandardOutput.BaseStream);
+            process.StandardOutput.BaseStream,
+            process.StandardInput.BaseStream);
 
         try
         {

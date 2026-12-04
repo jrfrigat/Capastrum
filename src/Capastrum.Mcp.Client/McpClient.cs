@@ -89,39 +89,21 @@ public sealed class McpClient : IAsyncDisposable, IDisposable
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        var startInfo = new ProcessStartInfo(options.Command)
-        {
-            UseShellExecute = false,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true,
-        };
-
-        foreach (var argument in options.Arguments)
-        {
-            startInfo.ArgumentList.Add(argument);
-        }
-
-        if (!string.IsNullOrEmpty(options.WorkingDirectory))
-        {
-            startInfo.WorkingDirectory = options.WorkingDirectory;
-        }
-
-        if (options.Environment is not null)
-        {
-            foreach (var variable in options.Environment)
-            {
-                startInfo.Environment[variable.Key] = variable.Value;
-            }
-        }
+        var startInfo = StdioProcessLauncher.CreateStartInfo(
+            options.Command,
+            options.Arguments,
+            options.WorkingDirectory,
+            options.Environment,
+            redirectStandardInput: true,
+            redirectStandardOutput: true,
+            redirectStandardError: true);
 
         var process = Process.Start(startInfo)
             ?? throw new InvalidOperationException($"Could not start '{options.Command}'.");
 
         var transport = new NewlineJsonTransport(
-            process.StandardInput.BaseStream,
-            process.StandardOutput.BaseStream);
+            process.StandardOutput.BaseStream,
+            process.StandardInput.BaseStream);
 
         try
         {

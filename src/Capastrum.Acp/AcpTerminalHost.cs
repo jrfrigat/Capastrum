@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
 using Capastrum.Acp.Protocol;
+using Capastrum.JsonRpc.Transports;
 
 namespace Capastrum.Acp;
 
@@ -33,31 +34,26 @@ public sealed class AcpTerminalHost : IAsyncDisposable, IDisposable
         ArgumentNullException.ThrowIfNull(request);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var startInfo = new ProcessStartInfo(request.Command)
-        {
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true,
-        };
-
-        foreach (var argument in request.Args ?? [])
-        {
-            startInfo.ArgumentList.Add(argument);
-        }
-
-        if (!string.IsNullOrEmpty(request.Cwd))
-        {
-            startInfo.WorkingDirectory = request.Cwd;
-        }
-
+        Dictionary<string, string>? environment = null;
         if (request.Environment is not null)
         {
+            environment = new Dictionary<string, string>(
+                request.Environment.Count,
+                StringComparer.OrdinalIgnoreCase);
+
             foreach (var variable in request.Environment)
             {
-                startInfo.Environment[variable.Name] = variable.Value;
+                environment[variable.Name] = variable.Value;
             }
         }
+
+        var startInfo = StdioProcessLauncher.CreateStartInfo(
+            request.Command,
+            request.Args,
+            request.Cwd,
+            environment,
+            redirectStandardOutput: true,
+            redirectStandardError: true);
 
         var process = Process.Start(startInfo)
             ?? throw new InvalidOperationException($"Could not start '{request.Command}'.");
