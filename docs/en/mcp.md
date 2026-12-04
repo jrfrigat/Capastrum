@@ -141,6 +141,25 @@ var response = await server.HandleHttpRequestAsync(
 
 The server validates `Mcp-Method` and `Mcp-Name` before dispatching. The response is suitable for an ASP.NET Core endpoint or any HTTP host. Long-lived subscriptions need a streaming adapter on top; `HandleHttpRequestAsync` handles single request/response exchanges.
 
+### ASP.NET Core hosting
+
+`Capastrum.Mcp.AspNetCore` registers the server in the application container and maps it as one stateless endpoint:
+
+```csharp
+var builder = WebApplication.CreateBuilder(args);
+builder.Services
+    .AddCapastrumMcpServer(new McpServerOptions { Name = "MyServer", Version = "1.0.0" })
+    .AddTool("echo", "Echoes a value", handler);
+
+var app = builder.Build();
+app.MapCapastrumMcp("/mcp");
+await app.RunAsync();
+```
+
+`McpRequestContextAccessor.CurrentContext` exposes the `HttpContext`, route values and the authenticated `User` to a tool handler. `AddToolCallFilter<TFilter>()` adds a filter around tool calls; the default `McpExceptionToolCallFilter` turns an unhandled exception into an MCP error result.
+
+The endpoint is stateless: POST carries one JSON-RPC request or notification (202), other methods receive 405, and subscriptions or streaming are not available. `samples/McpAotHost` shows a Native AOT host with `JsonSerializerIsReflectionEnabledByDefault=false`.
+
 ---
 
 ## Client

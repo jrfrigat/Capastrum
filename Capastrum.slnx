@@ -11,6 +11,7 @@
     <Project Path="samples/AcpAgentSample/AcpAgentSample.csproj" />
     <Project Path="samples/AcpHostSample/AcpHostSample.csproj" />
     <Project Path="samples/ClaudeCodeAgentSample/ClaudeCodeAgentSample.csproj" />
+    <Project Path="samples/McpAotHost/McpAotHost.csproj" />
     <Project Path="samples/McpClientSample/McpClientSample.csproj" />
     <Project Path="samples/McpServerSample/McpServerSample.csproj" />
   </Folder>

@@ -12,7 +12,8 @@ namespace Capastrum.Mcp;
 /// </summary>
 public sealed class McpServer
 {
-    private static readonly JsonElement DefaultInputSchema = JsonSerializer.SerializeToElement(new { type = "object" });
+    private static readonly JsonElement DefaultInputSchema =
+        JsonElement.Parse("{\"type\":\"object\"}");
 
     private readonly Dictionary<string, McpToolRegistration> _tools = new(StringComparer.Ordinal);
     private readonly Dictionary<string, McpResourceRegistration> _resources = new(StringComparer.Ordinal);

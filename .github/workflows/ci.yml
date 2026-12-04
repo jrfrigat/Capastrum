@@ -53,6 +53,10 @@ jobs:
       - name: Benchmark smoke
         run: dotnet run -c Release --no-build --project benchmarks/Capastrum.Benchmarks -- --filter "*" --job Dry
 
+      - name: Publish AOT host
+        if: runner.os == 'Linux'
+        run: dotnet publish samples/McpAotHost -c Release -r linux-x64
+
       - name: Pack
         run: dotnet pack Capastrum.slnx -c Release --no-build -o artifacts/packages
 

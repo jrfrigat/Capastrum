@@ -141,6 +141,25 @@ var response = await server.HandleHttpRequestAsync(
 
 Перед диспетчеризацией сервер проверяет `Mcp-Method` и `Mcp-Name`. Ответ подходит для эндпоинта ASP.NET Core или любого HTTP-хоста. Долгоживущим подпискам нужен потоковый адаптер сверху; `HandleHttpRequestAsync` обслуживает одиночные обмены запрос-ответ.
 
+### ASP.NET Core-хостинг
+
+`Capastrum.Mcp.AspNetCore` регистрирует сервер в контейнере приложения и монтирует его одним stateless-эндпоинтом:
+
+```csharp
+var builder = WebApplication.CreateBuilder(args);
+builder.Services
+    .AddCapastrumMcpServer(new McpServerOptions { Name = "MyServer", Version = "1.0.0" })
+    .AddTool("echo", "Echoes a value", handler);
+
+var app = builder.Build();
+app.MapCapastrumMcp("/mcp");
+await app.RunAsync();
+```
+
+`McpRequestContextAccessor.CurrentContext` даёт обработчику инструмента `HttpContext`, route-значения и аутентифицированного `User`. `AddToolCallFilter<TFilter>()` добавляет фильтр вокруг вызова инструмента; фильтр по умолчанию `McpExceptionToolCallFilter` превращает необработанное исключение в MCP-ошибку.
+
+Эндпоинт stateless: POST несёт один JSON-RPC запрос или уведомление (202), остальные методы получают 405, подписки и стриминг недоступны. `samples/McpAotHost` показывает Native AOT-хост с `JsonSerializerIsReflectionEnabledByDefault=false`.
+
 ---
 
 ## Клиент
