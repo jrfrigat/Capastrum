@@ -158,10 +158,12 @@ public sealed class StreamableHttpJsonTransportTests
     {
         string? authorization = null;
         string? protocolVersion = null;
+        var getCalls = 0;
 
         using var client = new HttpClient(new StubHandler(request =>
         {
             Assert.Equal(HttpMethod.Get, request.Method);
+            getCalls++;
             authorization = request.Headers.Authorization?.ToString();
             protocolVersion = request.Headers.TryGetValues("MCP-Protocol-Version", out var versions)
                 ? versions.Single()
@@ -190,11 +192,13 @@ public sealed class StreamableHttpJsonTransportTests
             });
 
         await transport.StartAsync();
+        await transport.StartAsync();
 
         var request = Assert.IsType<JsonRpcRequest>(await ReadOneAsync(transport));
         Assert.Equal("sampling/createMessage", request.Method);
         Assert.Equal("Bearer token", authorization);
         Assert.Equal("2026-07-28", protocolVersion);
+        Assert.Equal(1, getCalls);
     }
 
     [Fact]
